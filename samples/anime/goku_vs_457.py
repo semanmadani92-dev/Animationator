@@ -508,7 +508,7 @@ for t in range(END + 1):
     tiny.location = FLAME_P + Vector((0, -0.03 * lean, hop)); tiny.rotation_euler = (-0.9 * lean + 0.12 * math.sin(t * 0.7), 0.1 * math.sin(t * 0.5), 0)
     sc = max(grow, 1e-3) * 1.4; tiny.scale = (sc * (1 - 0.3 * lean), sc * (1 - 0.3 * lean), sc * fl * (1 - 0.4 * lean))
     tiny.hide_render = grow <= 0.01
-    fs.default_value = 3.5; tc_s.default_value = 1.6; tl.energy = 2.5 * grow * fl
+    fs.default_value = 3.5; tc_s.default_value = 1.6; tl.energy = 1.0 * grow * fl
     for d in ("location", "rotation_euler", "scale", "hide_render"): tiny.keyframe_insert(d, frame=t)
     tl.keyframe_insert("energy", frame=t)
 K.puff("Breath", (0, GYW - 0.35, 0.82), BLOW - 4, END, size=0.22, dens=1.0, rgb=(0.9, 0.93, 1.0), grow=10, fade=26, height=0.8)
@@ -516,7 +516,6 @@ breath = bpy.data.objects["Breath"]
 for t in range(END + 1):
     u = sm((t - BLOW + 4) / 16)
     breath.location = Vector((0, GYW - 0.3, 0.82)).lerp(FLAME_P + Vector((0, 0, 0.06)), u); breath.keyframe_insert("location", frame=t)
-print('DBG flame', FLAME_P, 'head', GHEAD[BLOW], 'hips', GHIPS[BLOW])
 K.puff("Wisp", FLAME_P + Vector((0, -0.05, 0.12)), OUTF, END, size=0.25, dens=0.9, rgb=(0.4, 0.4, 0.42), grow=20, fade=60, height=1.8)
 
 # ---------------------------------------------------------------- camera: a cut every second or so
@@ -557,7 +556,7 @@ SHOTS = [
     (LOOKUP,      (0.9, 1.6, 0.6), (0.9, 1.8, 0.6), (0, -0.6, 2.2), (0, -0.6, 2.6), 18),           # they look up
     (BURY - 6,    (3.4, 7.5, 3.6), (3.5, 7.9, 3.9), (0, -2.0, 1.4), (0, -1.0, 1.0), 16),           # buried
     (GLAND - 10,  (3.0, GYB - 1.8, 0.9), (2.9, GYB - 1.9, 0.95), (0, GYB - 0.3, 1.2), (0, GYB - 0.5, 0.9), 18),  # Goku lands; steam rising
-    (SPARK0 - 2,  (0.5, FLAME_P.y + 0.9, FLAME_P.z + 0.25), (0.42, FLAME_P.y + 0.75, FLAME_P.z + 0.2), tuple(FLAME_P), tuple(FLAME_P), 40),  # ...a tiny flame
+    (SPARK0 - 2,  (0.8, FLAME_P.y + 1.4, FLAME_P.z + 0.5), (0.7, FLAME_P.y + 1.2, FLAME_P.z + 0.42), tuple(FLAME_P), tuple(FLAME_P), 55),  # ...a tiny flame
     (WALK0 + 6,   (1.8, GYB + 1.4, 0.9), (1.7, GYB + 1.0, 0.9), (0, 1.6, 0.6), (0, 1.6, 0.6), 22),   # Goku walks over
     (BLOW - 16,   (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), 40),                                  # he blows
     (OUTF + 4,    (1.7, 0.3, 1.0), (1.6, 0.35, 1.0), (0, 1.25, 0.75), (0, 1.25, 0.8), 32),  # out
