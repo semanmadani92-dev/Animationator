@@ -238,7 +238,9 @@ def constant(obj_or_data):
 
 
 # ---------------------------------------------------------------- output
-def render(mode, out, prefix, end, args, bloom=0.9):
+VOLUME_STEP = 4.0
+MOTION_BLUR = True
+def render(mode, out, prefix, end, args, bloom=0.9, samples=16):
     ng = bpy.data.node_groups.new("Comp", "CompositorNodeTree")
     ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
     rl = ng.nodes.new("CompositorNodeRLayers"); gl = ng.nodes.new("CompositorNodeGlare"); go = ng.nodes.new("NodeGroupOutput")
@@ -248,7 +250,7 @@ def render(mode, out, prefix, end, args, bloom=0.9):
     S.compositing_node_group = ng; S.render.compositor_device = "CPU"
     S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.use_denoising = True
     S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"
-    S.cycles.volume_step_rate = 4.0
+    S.cycles.volume_step_rate = VOLUME_STEP
     os.makedirs(out, exist_ok=True)
     if mode == "preview":
         S.render.resolution_x, S.render.resolution_y = 360, 640; S.cycles.samples = 10
@@ -257,8 +259,8 @@ def render(mode, out, prefix, end, args, bloom=0.9):
             S.frame_set(f); S.render.filepath = os.path.join(out, f"{prefix}_{f:04d}.png")
             bpy.ops.render.render(write_still=True)
     else:
-        S.render.resolution_x, S.render.resolution_y = 720, 1280; S.cycles.samples = 16
-        S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.5
+        S.render.resolution_x, S.render.resolution_y = 720, 1280; S.cycles.samples = samples
+        S.render.use_motion_blur = MOTION_BLUR; S.render.motion_blur_shutter = 0.5
         S.render.filepath = os.path.join(out, prefix + "_")
         S.frame_start, S.frame_end = 0, end
         if args:

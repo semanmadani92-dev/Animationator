@@ -52,8 +52,8 @@ def fire_mat(name, strength=7.0):
     nz.inputs["Distortion"].default_value = 0.4
     nt.links.new(mp.outputs[0], nz.inputs["Vector"])
     ramp = nt.nodes.new("ShaderNodeValToRGB"); el = ramp.color_ramp.elements
-    el[0].position = 0.38; el[0].color = (0.1, 0.003, 0.0, 1); el[1].position = 0.8; el[1].color = (1.0, 0.5, 0.08, 1)
-    mid = el.new(0.56); mid.color = (0.85, 0.12, 0.0, 1)
+    el[0].position = 0.38; el[0].color = (0.1, 0.003, 0.0, 1); el[1].position = 0.8; el[1].color = (1.0, 0.38, 0.03, 1)
+    mid = el.new(0.56); mid.color = (0.75, 0.06, 0.0, 1)
     nt.links.new(nz.outputs["Fac"], ramp.inputs[0])
     em = nt.nodes.new("ShaderNodeEmission"); nt.links.new(ramp.outputs[0], em.inputs["Color"])
     em.inputs["Strength"].default_value = strength
@@ -350,7 +350,7 @@ burst("SplitFlash", SPLIT, lambda t: TRA["spine_03"][SPLIT] + Vector((0, 0, 0.3)
 def snow_mat(name, bump=0.25):
     m, nt, out = V.nodes_mat(name)
     b = nt.nodes.new("ShaderNodeBsdfPrincipled"); b.inputs["Base Color"].default_value = (0.82, 0.88, 1.0, 1)
-    b.inputs["Roughness"].default_value = 0.55; b.inputs["Subsurface Weight"].default_value = 0.15
+    b.inputs["Roughness"].default_value = 0.55; b.inputs["Subsurface Weight"].default_value = 0.0
     b.inputs["Subsurface Radius"].default_value = (0.4, 0.6, 1.0)
     nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 40; nz.inputs["Detail"].default_value = 6
     bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = bump
@@ -567,4 +567,8 @@ SHOT_TAGS = {5: "fire_face", 21: "follow_up", 29: "blow", 31: "grin"}
 K.camera(SHOTS, END, override=ov, shakes=((LAND, 0.05, 5), (PUNCH1, 0.05, 4), (HOOK, 0.08, 5), *((h, 0.02, 3) for h in PUNCHES[1:]),
                                            (FIRE, 0.06, 8), (SPLIT, 0.12, 8), *((h, 0.04, 4) for h in TWIN_HITS), (PUNCHM, 0.1, 8),
                                            (AV0 + 20, 0.05, 30), (BURY, 0.12, 10), (GLAND, 0.05, 5)))
-K.render(MODE, OUT, "g457", END, args[3:])
+# render cost: few bounces (it is a night scene lit mostly by emitters), coarse volume steps
+C = S.cycles; C.max_bounces = 4; C.diffuse_bounces = 2; C.glossy_bounces = 1; C.transmission_bounces = 2; C.transparent_max_bounces = 6
+C.volume_bounces = 0; C.volume_max_steps = 48; C.use_light_tree = True
+K.VOLUME_STEP = 8.0
+K.render(MODE, OUT, "g457", END, args[3:], samples=10)
