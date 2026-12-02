@@ -129,7 +129,8 @@ window.draw = function (t) {
   f1.root.scale.setScalar(Math.max(.01, fs)); f2.root.scale.setScalar(Math.max(.01, fs));
   if (!split) { f1.root.position.copy(base); f1.root.rotation.y = .6;
     pose(f1, t < burnT - .3 ? [{ clip: 'Zombie_Idle_Loop', t0: stoodT }] : t < L('06').start ? [{ clip: 'Interact', t0: burnT - .3, hold: true }] : [{ clip: 'Spell_Simple_Enter', t0: L('06').start, hold: true }], t);
-    if (S(burnT - .4, L('06').start)) { f1.root.position.set(-1.6, 0, -.3); f1.root.rotation.y = -Math.PI / 2; } }
+    if (S(burnT - .4, openT - .2)) { f1.root.position.set(-1.6, 0, -.3); f1.root.rotation.y = -Math.PI / 2; }
+    else if (S(openT - .2, L('06').start)) { f1.root.position.set(-1.7, 0, 1.15); f1.root.rotation.y = Math.PI * .75; } }
   else { const sp = clamp((t - splitT) / .5);
     f1.root.position.set(base.x - .55 * sp, 0, base.z); f2.root.position.set(base.x + .55 * sp, 0, base.z);
     f1.root.rotation.y = Math.PI / 2; f2.root.rotation.y = -Math.PI / 2;
@@ -182,7 +183,7 @@ window.draw = function (t) {
   else if (t < stoodT) { pos = V(.4, .8, 1.4); look = V(-1.3, .6, -1.5); fov = 50; }
   else if (t < L('05').start) { const k = clamp((t - stoodT) / 1.5); pos = V(.3, lerp(.5, .3, k), 1.2); look = V(-.6, lerp(.8, 1.4, k), -.4); fov = 50; shake = .006 * Math.exp(-(t - stoodT) * 2); }
   else if (t < openT - .2) { const k = prog('05'); pos = V(-.4, 1.5, lerp(.7, .5, k)); look = V(-2.44, 1.55, -.2); fov = 54; }
-  else if (t < L('06').start) { pos = V(-1.2 + .1 * clamp((t - openT) / 1.5), 1.6, .25); look = V(-2.44, 1.5, .25); fov = 50; burn = .3; }
+  else if (t < L('06').start) { pos = V(1.1 - .2 * clamp((t - openT) / 1.5), 1.55, -.21); look = V(-2.44, 1.5, -.21); fov = 56; burn = .3; }
   else if (t < wentT) { const k = clamp((t - L('06').start) / (wentT - L('06').start)); pos = V(lerp(.3, .1, k), 1.2, 1.6); look = V(-.6, 1.0, -.4); fov = 52; shake = t > splitT ? .01 * Math.exp(-(t - splitT) * 3) : 0; }
   else if (t < L('07').start) { const k = clamp((t - wentT) / 2.5); pos = V(-.6 + Math.sin(k * 2) * .9, .9, 1.1 - k * .2); look = V(-.6, 1.0, -.4); fov = 48; shake = .006; burn = .25; }
   else if (t < sprayT) { pos = hp.clone().add(V(-.35, .05, -.55)); look = hp.clone().add(V(0, -.05, 0)); fov = 42; }

@@ -88,4 +88,4 @@ def design(m, tl):
 
 ids = [f"{i:02d}" for i in range(1, 9)]
 gaps = dict(zip(ids, [0.9, 0.3, 0.35, 0.3, 0.35, 0.3, 0.35, 0.4]))
-build("scp457", gaps, ["Based on SCP-457 from the SCP Wiki", "scp-wiki.wikidot.com/scp-457  ·  CC BY-SA 3.0"], design, tail=2.6, card_pad=1.1)
+build("scp457", gaps, ["Based on SCP-457 from the SCP Wiki", "scp-wiki.wikidot.com/scp-457  ·  CC BY-SA 3.0"], design, tail=1.4, card_pad=0.45)
