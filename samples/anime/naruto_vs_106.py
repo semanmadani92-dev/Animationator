@@ -357,7 +357,7 @@ SHOTS = [  # (first frame, loc0, loc1, look0, look1, lens, subjects that must st
     (THROW - 6, (-3.1, -4.4, 1.3), (-3.1, -4.2, 1.3), (-3.1, 0, 1.05), (-3.1, 0, 1.05), 22, "RS"),    # the throw
     (IMPACT + 1, (-1.0, -2.9, 1.25), (-0.9, -3.3, 1.35), (-1.9, 0, 0.9), (-1.8, 0, 0.8), 22, ""),     # impact
     (MELT0 - 8, (-0.9, -2.2, 0.8), (-1.25, -1.5, 0.6), (-1.9, 0, 0.3), (-1.9, 0, 0.2), 28, ""),       # he melts
-    (MELT1 + 2, "rmed", None, None, None, 28, "R"),                                                     # Naruto walks up, thumbs up
+    (MELT0 + 26, "rmed", None, None, None, 28, "R"),                                                     # Naruto walks up, thumbs up
     (WALK1 + 22, "rwide", None, None, None, 26, "R"),                                                   # ...the puddle behind him
     (RISE3A + 30, "behind", None, None, None, 26, "R"),                                                # he rises right behind Naruto
     (RUN + 2,  (-2.0, -4.3, 1.3), (-1.4, -4.3, 1.3), (-3.0, 0, 1.0), (0.4, 0, 1.0), 24, "R"),        # Naruto runs
@@ -372,8 +372,8 @@ def override(i, t, u, loc, look):
     if kind == "dash": return Vector((hx + 0.9, -3.1, 1.15)), Vector((hx + 0.7, 0, 1.0))
     if kind == "two": c = (hx + SX(min(t, SINK1))) / 2; return Vector((c + 0.1 - 0.15 * u, -2.75 + 0.2 * u, 1.2)), Vector((c, 0, 1.05))
     if kind == "ots": return Vector((hx - 0.75, -1.85 + 0.1 * u, 1.0)), Vector((sx - 0.45, 0, 1.15))
-    if kind == "snap": return Vector((sx + 0.55 - 0.1 * u, -1.65, 1.35)), Vector((sx - 0.05, 0, 1.2))
-    if kind == "rot": h = H.track["Head"][t]; return h + Vector((0.55 - 0.15 * u, -1.35 + 0.25 * u, -0.1)), h + Vector((0.12, 0, -0.25))
+    if kind == "snap": return Vector((sx - 0.6 + 0.1 * u, -1.5, 1.35)), Vector((sx, 0, 1.2))
+    if kind == "rot": h = (H.track["Head"][t] + HR[t]) / 2; return h + Vector((0.2 - 0.1 * u, -1.5 + 0.25 * u, 0.05)), h
     if kind == "grin": return Vector((sx + 0.5 - 0.1 * u, -1.75, 1.35)), Vector((sx - 0.15, 0, 1.15))
     if kind == "grab": x = HX(min(t, POOF)); return Vector((x + 0.55, -2.3, 1.2)), Vector((x - 0.25, 0, 1.0))
     if kind == "rmed": x = RX(t); return Vector((x + 0.8 + 0.1 * u, -2.3 + 0.15 * u, 1.35)), Vector((x + 0.2, 0, 1.15))
