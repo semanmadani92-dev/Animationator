@@ -12,6 +12,10 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - **SCP-682** by Dr Gears: https://scp-wiki.wikidot.com/scp-682
 - **SCP-096** by Dr Dan: https://scp-wiki.wikidot.com/scp-096
 - **SCP-049** by Gabriel Jade: https://scp-wiki.wikidot.com/scp-049
+- **SCP-106** (SCP Wiki): https://scp-wiki.wikidot.com/scp-106
+
+## Sound
+- Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py mix).
 
 ## Animation
 - CC0 mannequin clips from Quaternius (Universal Animation Library), in `toolkit/3d-pack/animation/`.
