@@ -146,7 +146,7 @@ def hound_mats(tag):
     nt.links.new(nz.outputs["Fac"], cr.inputs["Fac"]); nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
     bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.45
     nt.links.new(nz.outputs["Fac"], bp.inputs["Height"]); nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
-    b.inputs["Subsurface Weight"].default_value = 0.25; b.inputs["Subsurface Radius"].default_value = (0.6, 0.08, 0.05)
+    b.inputs["Subsurface Weight"].default_value = float(os.environ.get("G939_SSS", 0.25)); b.inputs["Subsurface Radius"].default_value = (0.6, 0.08, 0.05)
     b.inputs["Coat Weight"].default_value = 0.3
     return {"HoundSkin": skin, "HoundTooth": K.pbr("939Tooth" + tag, (0.8, 0.74, 0.6), 0.35),
             "HoundGum": K.pbr("939Gum" + tag, (0.07, 0.004, 0.004), 0.18), "HoundPit": K.pbr("939Pit" + tag, (0.1, 0.006, 0.006), 0.2),
@@ -754,4 +754,10 @@ def check():
 
 
 if MODE == "check": check()
-else: K.render(MODE, OUT, "g939", END, args[3:])
+else:
+    if MODE == "final":                                                     # keep a 960-frame render to a few hours
+        S.cycles.max_bounces = int(os.environ.get("G939_BOUNCES", 4)); S.cycles.glossy_bounces = 2; S.cycles.diffuse_bounces = 2
+        S.cycles.transparent_max_bounces = 8; S.cycles.caustics_reflective = S.cycles.caustics_refractive = False
+        S.cycles.adaptive_threshold = 0.05; K_SAMPLES = int(os.environ.get("G939_SPP", 16))
+        if os.environ.get("G939_MB") == "0": K.MOTION_BLUR = False
+    K.render(MODE, OUT, "g939", END, args[3:], samples=K_SAMPLES if MODE == "final" else 16)
