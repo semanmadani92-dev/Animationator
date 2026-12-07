@@ -760,4 +760,7 @@ else:
         S.cycles.transparent_max_bounces = 8; S.cycles.caustics_reflective = S.cycles.caustics_refractive = False
         S.cycles.adaptive_threshold = 0.05; K_SAMPLES = int(os.environ.get("G939_SPP", 16))
         if os.environ.get("G939_MB") == "0": K.MOTION_BLUR = False
+    if os.environ.get("G939_CUTS"):                                         # the frames either side of a camera cut, without motion blur
+        K.MOTION_BLUR = False; args = args[:3] + [",".join(str(f) for s0 in SHOTS[1:] for f in (s0[0] - 1, s0[0]))]
+        print("CUTS", args[3])
     K.render(MODE, OUT, "g939", END, args[3:], samples=K_SAMPLES if MODE == "final" else 16)

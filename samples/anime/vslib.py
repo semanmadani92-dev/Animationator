@@ -263,6 +263,12 @@ def render(mode, out, prefix, end, args, bloom=0.9, samples=16):
         S.render.use_motion_blur = MOTION_BLUR; S.render.motion_blur_shutter = 0.5
         S.render.filepath = os.path.join(out, prefix + "_")
         S.frame_start, S.frame_end = 0, end
+        if args and "," in args[0]:                    # a list of single frames (e.g. re-doing camera-cut frames)
+            for f in [int(x) for x in args[0].split(",")]:
+                p = os.path.join(out, f"{prefix}_{f:04d}.png")
+                if os.path.exists(p): continue
+                S.frame_set(f); S.render.filepath = p; bpy.ops.render.render(write_still=True)
+            return
         if args:
             a, b = args[0].split("-"); S.frame_start, S.frame_end = int(a), int(b)
         S.render.use_overwrite = False                 # resume: skip frames already on disk
