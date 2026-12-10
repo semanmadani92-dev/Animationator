@@ -14,10 +14,11 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - **SCP-049** by Gabriel Jade: https://scp-wiki.wikidot.com/scp-049
 - **SCP-106** (SCP Wiki): https://scp-wiki.wikidot.com/scp-106
 - **SCP-939** (SCP Wiki): https://scp-wiki.wikidot.com/scp-939. The hound model in `gojo_vs_939.py` is original (built procedurally in the D-class kit, `scp939export/`).
+- **SCP-035** (SCP Wiki): https://scp-wiki.wikidot.com/scp-035. The mask and the host in `sukuna_vs_035.py` are original (the mask is built procedurally; the host is the CC0 Quaternius mannequin).
 
 ## Sound
-- Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py and *_939_sfx.py mixes).
-- The 939's mimic whispers are a designed voice (Qwen3-TTS VoiceDesign), not anyone's real voice.
+- Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py, *_939_sfx.py and *_035_sfx.py mixes).
+- The 939's mimic whispers and SCP-035's voice are designed voices (Qwen3-TTS VoiceDesign), not anyone's real voice.
 
 ## Animation
 - CC0 mannequin clips from Quaternius (Universal Animation Library), in `toolkit/3d-pack/animation/`.
