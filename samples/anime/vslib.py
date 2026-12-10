@@ -246,7 +246,15 @@ def render(mode, out, prefix, end, args, bloom=0.9, samples=16):
     rl = ng.nodes.new("CompositorNodeRLayers"); gl = ng.nodes.new("CompositorNodeGlare"); go = ng.nodes.new("NodeGroupOutput")
     gl.inputs["Type"].default_value = "Bloom"; gl.inputs["Quality"].default_value = "High"
     gl.inputs["Threshold"].default_value = 0.9; gl.inputs["Strength"].default_value = bloom; gl.inputs["Size"].default_value = 0.9
-    ng.links.new(rl.outputs["Image"], gl.inputs["Image"]); ng.links.new(gl.outputs["Image"], go.inputs[0])
+    vblur = os.environ.get("VS_VBLUR") == "1" and mode != "preview" and MOTION_BLUR   # motion blur in the compositor (fast) instead of in Cycles
+    if vblur:
+        bpy.context.view_layer.use_pass_vector = True; bpy.context.view_layer.use_pass_z = True
+        vb = ng.nodes.new("CompositorNodeVecBlur"); vb.inputs["Samples"].default_value = 32; vb.inputs["Shutter"].default_value = 0.5
+        ng.links.new(rl.outputs["Image"], vb.inputs["Image"]); ng.links.new(rl.outputs["Vector"], vb.inputs["Speed"]); ng.links.new(rl.outputs["Depth"], vb.inputs["Depth"])
+        ng.links.new(vb.outputs["Image"], gl.inputs["Image"])
+    else: ng.links.new(rl.outputs["Image"], gl.inputs["Image"])
+    ng.links.new(gl.outputs["Image"], go.inputs[0])
+    S.render.use_persistent_data = os.environ.get("VS_PERSIST") == "1"           # keep the scene loaded between frames
     S.compositing_node_group = ng; S.render.compositor_device = "CPU"
     S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.use_denoising = True
     S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"
@@ -260,7 +268,7 @@ def render(mode, out, prefix, end, args, bloom=0.9, samples=16):
             bpy.ops.render.render(write_still=True)
     else:
         S.render.resolution_x, S.render.resolution_y = 720, 1280; S.cycles.samples = samples
-        S.render.use_motion_blur = MOTION_BLUR; S.render.motion_blur_shutter = 0.5
+        S.render.use_motion_blur = MOTION_BLUR and not vblur; S.render.motion_blur_shutter = 0.5
         S.render.filepath = os.path.join(out, prefix + "_")
         S.frame_start, S.frame_end = 0, end
         if args and "," in args[0]:                    # a list of single frames (e.g. re-doing camera-cut frames)
