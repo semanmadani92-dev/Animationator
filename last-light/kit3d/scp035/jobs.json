@@ -1,0 +1,134 @@
+[
+ {
+  "id": "01_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Never touch the mask. Whatever it promises."
+ },
+ {
+  "id": "01_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Never touch the mask. Whatever it promises."
+ },
+ {
+  "id": "02_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-035. A porcelain mask. Smiling... or crying."
+ },
+ {
+  "id": "02_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-035. A porcelain mask. Smiling... or crying."
+ },
+ {
+  "id": "03_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Black sludge drips from its eyes. It melts through steel."
+ },
+ {
+  "id": "03_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Black sludge drips from its eyes. It melts through steel."
+ },
+ {
+  "id": "04_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Put it on, and it wears you. Your body rots... but it keeps walking."
+ },
+ {
+  "id": "04_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Put it on, and it wears you. Your body rots... but it keeps walking."
+ },
+ {
+  "id": "05_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My job was to mop the floor in front of its case."
+ },
+ {
+  "id": "05_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My job was to mop the floor in front of its case."
+ },
+ {
+  "id": "05m_w1",
+  "ref_wav": "mask_ref.wav",
+  "ref_text": "Come closer. Don't be afraid of me. I only want to help you. You and I are going to be very good friends.",
+  "text": "Four one seven two. They will never let you out."
+ },
+ {
+  "id": "05m_w2",
+  "ref_wav": "mask_ref.wav",
+  "ref_text": "Come closer. Don't be afraid of me. I only want to help you. You and I are going to be very good friends.",
+  "text": "Four one seven two. They will never let you out."
+ },
+ {
+  "id": "06_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "It knew my name. It knew why I'm in here."
+ },
+ {
+  "id": "06_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "It knew my name. It knew why I'm in here."
+ },
+ {
+  "id": "06m_w1",
+  "ref_wav": "mask_ref.wav",
+  "ref_text": "Come closer. Don't be afraid of me. I only want to help you. You and I are going to be very good friends.",
+  "text": "Put me on. I'll get you out."
+ },
+ {
+  "id": "06m_w2",
+  "ref_wav": "mask_ref.wav",
+  "ref_text": "Come closer. Don't be afraid of me. I only want to help you. You and I are going to be very good friends.",
+  "text": "Put me on. I'll get you out."
+ },
+ {
+  "id": "07_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Yesterday the case was open... and the guard was gone."
+ },
+ {
+  "id": "07_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Yesterday the case was open... and the guard was gone."
+ },
+ {
+  "id": "08_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Then he walked in. Smiling. With its face."
+ },
+ {
+  "id": "08_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Then he walked in. Smiling. With its face."
+ },
+ {
+  "id": "08m_w1",
+  "ref_wav": "mask_ref.wav",
+  "ref_text": "Come closer. Don't be afraid of me. I only want to help you. You and I are going to be very good friends.",
+  "text": "Your turn, four one seven two."
+ },
+ {
+  "id": "08m_w2",
+  "ref_wav": "mask_ref.wav",
+  "ref_text": "Come closer. Don't be afraid of me. I only want to help you. You and I are going to be very good friends.",
+  "text": "Your turn, four one seven two."
+ }
+]
