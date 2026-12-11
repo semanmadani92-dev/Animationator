@@ -1,0 +1,183 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-939 "With Many Voices", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Hook format: the first and last shots are the same (D-4172 frozen against his cell wall, the 939's head right beside his face), so it loops.
+// Lines 05m and 08m are the creature's mimicry: red, shaky captions.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+import { makeHound, poseHound } from './hound.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030303); scene.fog = new THREE.FogExp2(0x040404, .06);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .03, 60);
+let seed = 939; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function sign(lines, w, h, bg, fg, font, basic = false) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t })); }
+function concrete(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const k = base * (.8 + R() * .25); for (let j = 0; j < 3; j++) c.set([k, k * .98, k * .95], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x34363a) => put(parent, box(w, h, .12, c), x, y, z, ry);
+
+// =========== B: the D-class cell block (origin). Corridor along z (x -1..1.2), cells on the left (x < -1) ===========
+const B = new THREE.Group(); scene.add(B);
+put(B, concrete(4.9, 15, .2), -1.2, 0, 0); put(B, box(4.9, .1, 15, 0x18191c), -1.2, 2.85, 0);
+wall(B, 15, 2.8, 1.25, 1.4, 0, Math.PI / 2, 0x3a3c40); wall(B, 15, 2.8, -3.6, 1.4, 0, Math.PI / 2, 0x2e3034);
+wall(B, 2.6, 2.8, -2.3, 1.4, 1.5, 0, 0x303236); wall(B, 2.6, 2.8, -2.3, 1.4, -1.5, 0, 0x303236);              // my cell's side walls
+for (const [z0, z1] of [[-7.5, -.5], [.5, 7.5]]) wall(B, z1 - z0, 2.8, -1.0, 1.4, (z0 + z1) / 2, Math.PI / 2, 0x3a3c40);   // corridor wall, a door gap at z -.5..5
+wall(B, 2.2, 2.8, .1, 1.4, -7.4, 0, 0x2a2c30); wall(B, 2.2, 2.8, .1, 1.4, 7.4, 0, 0x2a2c30);
+put(B, box(1.0, .5, .12, 0x34363a), -1.0, 2.55, 0, Math.PI / 2);                                                    // lintel
+const bars = new THREE.Group(); for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 2.3, 6), new THREE.MeshPhongMaterial({ color: 0x6a6e74, shininess: 80, flatShading: true })); b.position.set(0, 1.15, -.45 + i * .15); bars.add(b); } put(B, bars, -.96, 0, 0);
+for (const z of [-5, 5]) { put(B, box(.06, 2.3, 1.0, 0x50545a), -.96, 1.15, z); }                                  // the other cells' doors (closed)
+put(B, box(.85, .42, 1.95, 0x4a4c50), -3.1, .21, .2); put(B, box(.8, .08, 1.9, 0xb8b4a8), -3.1, .46, .2); put(B, box(.4, .1, .3, 0xd8d4c8), -3.1, .54, -.55);   // cot, mattress, pillow
+put(B, box(.4, .4, .4, 0x6a6c70), -3.3, .2, 1.2); put(B, box(.04, .5, .3, 0x26282c), -3.55, 1.8, .2);                // toilet block, shelf
+const win = put(B, sign(['', ''], .5, .3, '#5a6e88', '#000', '10px Arial', true), -3.53, 2.3, .2, Math.PI / 2);      // a small high window (moonlight)
+put(B, sign(['D-4172'], .5, .16, '#c8a020', '#111', 'bold 60px Inter, Arial'), -.93, 2.15, .75, Math.PI / 2);
+const exitS = put(B, sign(['EXIT'], .6, .22, '#3a0a08', '#ff4030', 'bold 80px Inter, Arial', true), .1, 2.4, -7.3);
+const lampsB = []; for (const z of [-5, 0, 5]) { const l = new THREE.PointLight(0xdfe6ff, 5, 7, 1.3); l.position.set(.1, 2.6, z); B.add(l); const f = put(B, box(.5, .05, .2, 0xe8eef8), .1, 2.78, z); lampsB.push([l, f]); }
+const cellLamp = new THREE.PointLight(0xdfe6ff, 3, 6, 1.3); cellLamp.position.set(-2.3, 2.5, 0); B.add(cellLamp);
+const emer = new THREE.PointLight(0xff2410, 0, 12, 1.2); emer.position.set(1.1, 2.3, -1.2); B.add(emer); const emerBox = put(B, box(.12, .12, .25, 0x401010), 1.17, 2.3, -1.2);
+const exitL = new THREE.PointLight(0xff3020, 4, 9, 1.2);
+const fillB = new THREE.PointLight(0x7080b0, 0, 10, 1.2); fillB.position.set(.4, 2.4, -2.5); B.add(fillB); exitL.position.set(.1, 2.1, -6.8); B.add(exitL);
+const moon = new THREE.SpotLight(0x8aa4d8, 18, 9, .55, .6, 1.2); moon.position.set(-3.4, 2.4, .2); B.add(moon); moon.target.position.set(-1.3, 1.2, .8); B.add(moon.target);
+const hemi = new THREE.HemisphereLight(0x8a94a8, 0x1c1a18, .6); scene.add(hemi);
+
+// =========== A: the 939 containment cell + observation room (x + 14) ===========
+const A = new THREE.Group(); A.position.x = 14; scene.add(A);
+put(A, concrete(6, 9, .24), 0, 0, .5); put(A, box(6, .1, 9, 0x141518), 0, 3.05, .5);
+wall(A, 6, 3, 0, 1.5, -3, 0, 0x3a2a28); wall(A, 9, 3, -3, 1.5, .5, Math.PI / 2, 0x352826); wall(A, 9, 3, 3, 1.5, .5, Math.PI / 2, 0x352826);
+for (const s of [[-2.3, 1.4], [2.3, 1.4]]) put(A, box(1.4, 3, .2, 0x2a2c30), s[0], 1.5, 2.5);
+put(A, box(6, .9, .25, 0x2a2c30), 0, .45, 2.5); put(A, box(6, .5, .25, 0x2a2c30), 0, 2.75, 2.5);
+const glass = put(A, new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshPhongMaterial({ color: 0x9ab8c8, transparent: true, opacity: .16, shininess: 140, side: THREE.DoubleSide })), 0, 1.7, 2.5);
+const crack = put(A, sign([''], .9, .9, 'rgba(0,0,0,0)', '#fff', '10px Arial', true), 0, 1.6, 2.47, Math.PI); crack.material.transparent = true;
+crack.material.map = canvasTex(256, 256, (x) => { x.strokeStyle = 'rgba(230,240,255,.9)'; x.lineWidth = 2; for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(128, 128); let px = 128, py = 128; const a = i / 9 * 6.28; for (let k = 1; k < 5; k++) { px += Math.cos(a + (R() - .5)) * 26; py += Math.sin(a + (R() - .5)) * 26; x.lineTo(px, py); } x.stroke(); } });
+put(A, sign(['SCP-939', 'NO SOUND BEYOND THIS LINE'], 1.6, .4, '#d8c23a', '#151515', 'bold 40px Inter, Arial'), 1.0, 2.75, 2.64, Math.PI);
+put(A, box(2.4, .9, .6, 0x4a4c50), -1.2, .45, 3.6);                                                                    // console on the observer side
+const topA = new THREE.PointLight(0xffd8c8, 6, 9, 1.2); topA.position.set(0, 2.8, -.5); A.add(topA);
+const redA = new THREE.SpotLight(0xff4030, 26, 10, .7, .5, 1.2); redA.position.set(2.4, 2.8, -2.5); A.add(redA); redA.target.position.set(0, .6, 0); A.add(redA.target);
+const obsA = new THREE.PointLight(0xc8dcff, 4, 6, 1.3); obsA.position.set(0, 2.6, 3.8); A.add(obsA);
+const keyA = new THREE.SpotLight(0xdce6ff, 40, 9, .6, .5, 1.2); keyA.position.set(1.6, 2.7, 2.2); A.add(keyA); A.add(keyA.target);
+
+// =========== the creature + people ===========
+const hound = makeHound(); scene.add(hound.root);
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }); scene.add(shadowy(me.root));
+const doc = makeHuman(lib, { suit: 0xe6e6e0, skin: 0xc89a7c, boots: 0x333333, number: '' }); scene.add(shadowy(doc.root));
+const clip = new THREE.Group(); clip.add(box(.24, .32, .02, 0x6a4a2a)); { const p = box(.2, .26, .01, 0xf0f0e8); p.position.z = .015; clip.add(p); } scene.add(clip);
+const headW = () => hound.head.getWorldPosition(V(0, 0, 0));
+// where the 939 stands in the loop shot: in the corridor, head craned through the open door, right beside his face
+const LOOP = { pos: V(.1, 0, -.1), rot: -Math.PI / 2, look: { lookPitch: .6, lookYaw: .6, crouch: .1 } }; window.LOOP = LOOP;
+
+function captionM(t) {
+  for (const id in TL.lines) {
+    const ws = ln(id).words, chunks = []; let cur = [];
+    ws.forEach((w, i) => { cur.push(w); if (cur.length === 3 || /[.!?,:]$/.test(w[0]) || i === ws.length - 1) { chunks.push(cur); cur = []; } });
+    for (let i = 0; i < chunks.length; i++) {
+      const a = chunks[i][0][1], b = i + 1 < chunks.length ? chunks[i + 1][0][1] : chunks[i][chunks[i].length - 1][2] + .35;
+      if (a <= t && t < b) {
+        const txt = chunks[i].map(w => w[0]).join(' ');
+        if (!id.endsWith('m')) return `<text x="540" y="1700" text-anchor="middle" font-family="Inter" font-weight="400" font-size="64" fill="#000" opacity=".6" filter="url(#soft)">${txt}</text>
+          <text x="540" y="1700" text-anchor="middle" font-family="Inter" font-weight="400" font-size="64" fill="#fff" letter-spacing="1">${txt}</text>`;
+        const jx = Math.sin(t * 47) * 4, jy = Math.cos(t * 39) * 3;   // the mimic: red, italic, a little unsteady
+        return `<text x="${540 + jx}" y="${1700 + jy}" text-anchor="middle" font-family="Inter" font-style="italic" font-weight="600" font-size="66" fill="#000" opacity=".7" filter="url(#soft)">"${txt}"</text>
+          <text x="${540 + jx}" y="${1700 + jy}" text-anchor="middle" font-family="Inter" font-style="italic" font-weight="600" font-size="66" fill="#ff3b2e" letter-spacing="2">"${txt}"</text>`;
+      }
+    }
+  }
+  return '';
+}
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('08m').end, redT = W_('02', /red/i), eyesT = W_('02', /eyes/i), teethT = W_('02', /teeth/i), soundT = W_('03', /sound/i), blindT = W_('03', /blind/i),
+        powerT = W_('05', /out/i), heardT = W_('05', /heard/i), pastT = W_('07', /past/i), stopT = W_('08', /stopped/i), nameT = W_('08', /name/i), voiceT = W_('08', /voice/i);
+  const open1 = t < L('02').start, endL = t >= voiceT - .25, loopShot = open1 || endL;
+  const inA = !loopShot && t < L('05').start;
+  const dark = t >= powerT;                                  // power cut in the cell block
+  const mimic = (id) => { const l = L(id); return S(l.start, l.end) ? .35 + .65 * Math.abs(Math.sin(t * 17)) * Math.abs(Math.sin(t * 5.3)) : 0; };
+  // ---- SCP-939
+  let hPar = B, hPos = V(0, 0, 0), hRot = 0, hs = { breathe: .4 }, hVis = true;
+  if (loopShot) { hPos = LOOP.pos.clone(); hRot = LOOP.rot; hs = Object.assign({ breathe: .6, jaw: .12 + .6 * mimic('08m') + (open1 ? .15 * Math.max(0, Math.sin(t * 2.3)) : 0) }, LOOP.look); }
+  else if (t < L('03').start) { hPar = A; hPos = V(0, 0, -.3); hRot = 0; hs = { crouch: .35, breathe: .5, jaw: clamp((t - teethT + .1) * 4) * .95, lookPitch: clamp((t - eyesT + .2) * 3) * .25, sniff: .4 }; }
+  else if (t < L('04').start) { hPar = A; const lun = clamp((t - soundT - .15) / .35);
+    hPos = V(lerp(-.2, 0, lun), 0, lerp(-.2, .62, ease(lun))); hRot = lerp(.45 * Math.sin(t * .8), 0, clamp((t - soundT) * 5));
+    hs = { crouch: .6 * (1 - lun), sniff: t < soundT ? .8 : 0, lookYaw: t < soundT ? .5 * Math.sin(t * 1.7) : 0, lookPitch: .2 * lun, lunge: lun * (1 - clamp((t - soundT - .7) * 2)), jaw: lun * .9 * (1 - clamp((t - soundT - 1.2) * 2)), walk: 0, breathe: .8 }; }
+  else if (t < L('05').start) { hPar = A; hPos = V(0, 0, .55); hRot = -.6; keyA.target.position.set(0, .7, .4); hs = { crouch: .2, lookPitch: .25, jaw: mimic('04') * .7 + .1, breathe: .4 }; if (S(L('04').start, L('04').end)) hs.jaw = .15 + .55 * Math.abs(Math.sin(t * 11)) * Math.abs(Math.sin(t * 3.7)); }
+  else if (t < L('06').start) { hVis = t >= powerT; hPos = V(.1, 0, -6.2); hRot = 0; hs = { crouch: .7, breathe: .3 }; }
+  else if (t < L('07').start) { hPos = V(.1, 0, lerp(-6.2, -5.4, prog('06'))); hRot = 0; hs = { crouch: .4, walk: .35, jaw: mimic('05m') * .7, lookPitch: .5 }; }
+  else if (t < L('08').start) { const k = clamp((t - L('07').start) / (L('08').start - L('07').start + .2)); hPos = V(.15, 0, lerp(-4.6, 1.6, k)); hRot = 0; hs = { walk: .55, sniff: .7, lookYaw: .35 * Math.sin(t * 1.3), crouch: .25, breathe: .5, phase: t * 5.5 }; }
+  else { const k = clamp((t - nameT + .6) / (voiceT - .25 - nameT + .6)); hPos = V(.15, 0, 1.6).lerp(LOOP.pos, ease(k)); hRot = lerp(0, LOOP.rot, ease(k)); hs = Object.assign({ walk: t < stopT ? .4 : .25 * (k > 0 && k < 1), sniff: .6 * (1 - k), crouch: .25 * (1 - k), breathe: .6, phase: t * 5 }, { lookPitch: LOOP.look.lookPitch * ease(k), lookYaw: LOOP.look.lookYaw * ease(k) }); }
+  hound.root.visible = hVis; hPar.add(hound.root); hound.root.position.copy(hPos); hound.root.rotation.y = hRot; poseHound(hound, t, hs); hound.root.updateMatrixWorld(true);
+  // ---- D-4172 (in the cell block)
+  let meSegs = [{ clip: 'Idle_Loop', t0: -9 }], mePos = V(-1.3, 0, .85), meRot = -Math.PI / 2, fear = .9, tears = .5, flinch = 0, meVis = !inA;
+  if (loopShot) { fear = 1; tears = .7; flinch = endL ? .15 + .1 * Math.sin(t * 23) * mimic('08m') : .08 * Math.sin(t * 19); }
+  else if (t < L('05m').start) { mePos = V(-3.05, .5, -.4); meRot = 0; const up = t >= heardT - .1; meSegs = [{ clip: 'LayToIdle', t0: up ? heardT - .1 : -9, hold: true, speed: up ? .9 : 0 }]; fear = up ? .7 : .1; tears = 0; if (!up) t; }
+  else if (t < L('06').start) { mePos = V(-2.8, 0, .3); meRot = Math.PI / 2 + .3; meSegs = [{ clip: 'Idle_Loop', t0: -9 }]; fear = .7; tears = .1; }
+  else if (t < L('07').start) { mePos = V(-2.8, 0, .3); meRot = Math.PI / 2 + .3; fear = .95; tears = .4; flinch = .1; }
+  else { fear = 1; tears = .6; flinch = .05 * Math.sin(t * 21); }
+  me.root.visible = meVis; me.root.position.copy(mePos); me.root.rotation.y = meRot;
+  if (!loopShot && t < L('05m').start) pose(me, meSegs, t < heardT - .1 ? -8.99 : t); else pose(me, meSegs, t);
+  setFear(me, fear, t, tears); bodyFear(me, fear, t, flinch); me.root.updateMatrixWorld(true);
+  const hp = me.bone('Head').getWorldPosition(V(0, 0, 0));
+  const tipW = hound.tip.getWorldPosition(V(0, 0, 0)); window._dbg = { tip: tipW.toArray().map(v => +v.toFixed(2)), me: hp.toArray().map(v => +v.toFixed(2)), d: +tipW.distanceTo(hp).toFixed(2) };
+  // ---- the researcher behind the glass, who drops his clipboard
+  doc.root.visible = inA; A.add(doc.root); doc.root.position.set(.6, 0, 3.4); doc.root.rotation.y = Math.PI - .2;
+  pose(doc, [{ clip: 'Idle_Loop', t0: -9 }, { clip: 'Hit_Chest', t0: soundT + .25, hold: true }], t); setFear(doc, clamp((t - soundT - .2) * 3), t); doc.root.updateMatrixWorld(true);
+  const dropK = clamp((t - soundT + .25) / .3), hand = doc.bone('hand_r').getWorldPosition(V(0, 0, 0));
+  clip.visible = inA && t < L('04').start; clip.position.set(hand.x, lerp(hand.y, .03, dropK * dropK), hand.z + .05); clip.rotation.set(-Math.PI / 2 * dropK, .3, 0);
+  // glass: cracks when it hits
+  const hitG = soundT + .45; crack.visible = inA && t > hitG; crack.scale.setScalar(t > hitG ? .6 + .4 * clamp((t - hitG) * 6) : .01);
+  // ---- lights: night lights in the block, then the power cut (only the red emergency lamp, the EXIT sign, the moon)
+  const flick = S(powerT - .3, powerT) ? (Math.sin(t * 70) > 0 ? 1 : .1) : 1;
+  lampsB.forEach(([l, f]) => { l.intensity = dark && !open1 ? 0 : (open1 ? 0 : 2.2 * flick); f.material.color.setHex(dark || open1 ? 0x202224 : 0xe8eef8); });
+  cellLamp.intensity = dark || open1 ? 0 : 1.6 * flick;
+  const rp = .5 + .5 * Math.sin(t * 2.2);
+  emer.intensity = dark || open1 ? 6 + 3 * rp : 0; fillB.intensity = dark || open1 ? 2.5 : 0; emerBox.material.color.setRGB(dark || open1 ? .4 + .5 * rp : .2, .04, .04);
+  moon.target.position.copy(hp); moon.intensity = dark || open1 ? 34 : 10; hemi.intensity = inA ? .8 : (dark || open1 ? .6 : .7);
+  // the bars slide open when the power dies (and stay open)
+  const unl = open1 ? 1 : clamp((t - powerT - .25) / .6); bars.position.z = -.96 * 0 + unl * -1.0; bars.position.x = -.96 - .1 * unl;
+  // ---- camera (always moving)
+  let pos, look, fov = 50, burn = 0, shake = 0;
+  const a = A.position, hw = headW();
+  if (loopShot) { const k = open1 ? t / L('02').start : clamp((t - voiceT + .25) / 3); pos = V(lerp(-3.05, -2.9, k), lerp(1.45, 1.42, k), lerp(-.35, -.25, k)); look = V(-1.38, 1.42, .55); fov = 40; shake = .002 + .004 * mimic('08m'); burn = .15; }
+  else if (t < L('03').start) { const k = prog('02');            // body -> head -> teeth
+    if (t < redT - .1) { const u = clamp((t - L('02').start) / (redT - L('02').start)); pos = a.clone().add(V(lerp(2.5, 2.3, u), lerp(1.65, 1.5, u), lerp(2.15, 2.0, u))); look = a.clone().add(V(0, .6, .3)); fov = 52; }
+    else if (t < eyesT - .1) { const u = clamp((t - redT) / (eyesT - redT)); pos = a.clone().add(V(lerp(1.5, 1.2, u), lerp(1.05, 1.15, u), lerp(-.5, .3, u))); look = a.clone().add(V(0, .75, lerp(-.4, .2, u))); fov = 46; }
+    else if (t < teethT - .1) { const u = clamp((t - eyesT) / (teethT - eyesT)); pos = hw.clone().add(V(lerp(.4, .3, u), lerp(.5, .42, u), lerp(.8, .75, u))); look = hw.clone().add(V(0, .04, .2)); fov = 44; }
+    else { const u = clamp((t - teethT) / (L('03').start - teethT)); pos = hw.clone().add(V(lerp(.3, .22, u), lerp(.02, 0, u), lerp(1.2, 1.05, u))); look = hw.clone().add(V(0, -.2, .35)); fov = 44; } }
+  else if (t < L('04').start) { const k = prog('03'); pos = a.clone().add(V(lerp(1.35, 1.2, k), lerp(1.65, 1.6, k), lerp(4.5, 4.3, k))); look = a.clone().add(V(lerp(-.1, 0, k), .85, lerp(.6, 1.2, k))); fov = 52; shake = t > hitG ? .012 * Math.exp(-(t - hitG) * 4) : 0; }
+  else if (t < L('05').start) { const k = prog('04'); const f = V(Math.sin(hRot), 0, Math.cos(hRot)), sd = V(Math.cos(hRot), 0, -Math.sin(hRot)); pos = hw.clone().add(f.clone().multiplyScalar(lerp(1.25, 1.1, k))).add(sd.clone().multiplyScalar(lerp(.85, .75, k))).add(V(0, .12, 0)); look = hw.clone().add(f.clone().multiplyScalar(.3)).add(V(0, -.08, 0)); fov = 44; }
+  else if (t < L('05m').start) { const k = prog('05'); pos = V(lerp(-2.2, -2.3, k), lerp(1.7, 1.55, k), lerp(1.3, 1.15, k)); look = V(-3.05, .8, lerp(-.3, -.1, k)); fov = 50; shake = S(powerT, powerT + .4) ? .005 : 0; }
+  else if (t < L('06').start) { const k = prog('05m'); pos = V(lerp(-.75, -.55, k), lerp(1.5, 1.4, k), lerp(.25, -.2, k)); look = V(.15, lerp(.9, .6, k), -6.2); fov = lerp(40, 26, k); shake = .002; }
+  else if (t < L('07').start) { const k = prog('06'); pos = hp.clone().add(V(lerp(.75, .5, k), .02, lerp(-.1, -.05, k))); look = hp.clone().add(V(0, -.04, 0)); fov = 44; burn = .15; shake = .002; }
+  else if (t < L('08').start) { const k = prog('07'); pos = V(lerp(-3.0, -3.05, k), lerp(1.25, 1.3, k), lerp(-1.0, -.85, k)); look = V(-1.05, lerp(1.05, 1.15, k), lerp(.2, .3, k)); fov = 56; shake = .002; }
+  else { const k = ease(clamp((t - L('08').start) / (voiceT - .25 - L('08').start))); pos = V(lerp(-3.05, -3.05, k), lerp(1.3, 1.45, k), lerp(-.85, -.35, k)); look = V(lerp(-1.05, -1.38, k), lerp(1.15, 1.42, k), lerp(.3, .55, k)); fov = lerp(56, 40, k); burn = .1 * k; }
+  pos.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---- HUD
+  let hud = '', over = '';
+  if (S(L('02').start, L('03').start)) hud = title('SCP-939', 'KETER') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060');
+  else if (S(L('03').start, L('04').start)) hud = T('VISION', 80, 330, 26, .7, 300, 8) + T('NONE', 80, 400, 52, 1, 300, 8, 'start', '#ff8080') + (t > soundT ? T('SOUND DETECTED', 80, 470, 30, blink(t), 300, 8, 'start', '#ffb060') : '');
+  else if (S(L('04').start, L('05').start)) { let bars2 = ''; for (let i = 0; i < 24; i++) { const hh = 8 + 60 * Math.abs(Math.sin(t * 9 + i * .7)) * Math.abs(Math.sin(t * 3.1 + i * .3)); bars2 += `<rect x="${80 + i * 14}" y="${470 - hh / 2}" width="8" height="${hh}" fill="#ff6050" opacity=".85"/>`; }
+    hud = T('VOCAL MIMICRY', 80, 330, 26, .7, 300, 8) + T('VOICES STORED: 37', 80, 390, 34, 1, 300, 8, 'start', '#ffb060') + bars2; }
+  else if (S(powerT, L('05m').start)) hud = T('CELL BLOCK D', 80, 330, 26, .7, 300, 8) + T('POWER: OFFLINE', 80, 400, 46, blink(t), 300, 8, 'start', '#ff8080') + T('DOOR LOCKS: OPEN', 80, 460, 30, .9, 300, 8, 'start', '#ffb060');
+  else if (S(L('06').start, L('07').start)) hud = T('D-5531  "MARCUS"', 80, 330, 30, .85, 300, 8) + T('DECEASED', 80, 400, 52, 1, 300, 8, 'start', '#ff8080') + T('14 DAYS AGO · SCP-939 INCIDENT', 80, 455, 24, .7, 300, 6);
+  else if (S(voiceT - .2, tEnd)) hud = T('VOICE MATCH', 80, 330, 26, .7, 300, 8) + T('D-4172', 80, 400, 52, blink(t), 300, 8, 'start', '#ff8080');
+  if (S(L('01').start - .05, L('01').start + .12) || S(powerT - .05, powerT + .08) || S(hitG, hitG + .08)) over += `<rect width="${W}" height="${H}" fill="#fff" opacity=".3"/>`;
+  if (dark && !inA || open1) over += `<rect width="${W}" height="${H}" fill="#ff1a10" opacity="${.03 + .03 * rp}"/>`;
+  if (t >= tEnd + .15) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".5"/>` + over + hud + captionM(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>
