@@ -48,3 +48,10 @@
 | Compositor motion blur | 12.2 s | no (0.92–0.97): not used |
 | EEVEE on the CPU | ~95 s | not used |
 | Motion preview | 0.8 s | preview only |
+
+## Helper machines (split the final render)
+The environment's setup script installs Blender and the models on every new cloud session, so a helper can start rendering in about a minute.
+1. `~/blendervenv/bin/python helpers.py split SCRIPT END 5`: prints 5 frame ranges with even work.
+2. Each helper runs `~/blendervenv/bin/python helpers.py part SCRIPT /root/jjk_models A-B JOB`: renders its keys plus the cut frames in its range, then uploads a tar to the private scratch dataset.
+3. Back here: `helpers.py gather JOB OUT/frames`, then `make_fight.sh ... final` (everything is already on disk, so it only fills the held frames), then `helpers.py clean JOB`.
+A Haiku helper makes the same frames as any other session: Blender draws them, not the agent.

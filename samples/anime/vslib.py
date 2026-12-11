@@ -297,17 +297,18 @@ def render(mode, out, prefix, end, args, bloom=0.9, samples=16, shots=None):
         S.render.resolution_x, S.render.resolution_y = 720, 1280
         S.cycles.samples = int(os.environ.get("VS_SPP", samples))
         S.render.use_motion_blur = MOTION_BLUR; S.render.motion_blur_shutter = 0.5
-    frames = keys
+    frames = keys; lo, hi, ranged = 0, end, False
     if args and "," in args[0]: frames = [int(x) for x in args[0].split(",")]          # a list of single frames
-    elif args: a, b = args[0].split("-"); frames = [f for f in keys if int(a) <= f <= int(b)]
+    elif args: lo, hi = map(int, args[0].split("-")); ranged = True; frames = [f for f in keys if lo <= f <= hi]  # one helper's share
     for f in frames:                                                                    # resumable: skips frames on disk
         p = os.path.join(out, f"{prefix}_{f:04d}.png")
         if os.path.exists(p): continue
         S.frame_set(f); S.render.filepath = p; bpy.ops.render.render(write_still=True)
-    if mode == "final" and shots and MOTION_BLUR and not args:                          # the cut frames, without blur
+    if mode == "final" and shots and MOTION_BLUR and (ranged or not args):              # the cut frames, without blur
         done_p = os.path.join(out, ".cuts_done"); done = set(open(done_p).read().split()) if os.path.exists(done_p) else set()
         S.render.use_motion_blur = False
         for f in sorted({g for s0 in shots if 0 < s0 <= end for g in (s0 - 1, s0)} & set(keys)):
+            if not lo <= f <= hi: continue
             if str(f) in done: continue
             S.frame_set(f); S.render.filepath = os.path.join(out, f"{prefix}_{f:04d}.png"); bpy.ops.render.render(write_still=True)
             with open(done_p, "a") as fh: fh.write(f"{f}\n")
