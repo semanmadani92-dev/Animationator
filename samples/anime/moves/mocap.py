@@ -8,6 +8,7 @@ How a move is made:
   2. copy each body segment's world rotation onto the matching mannequin bone (bone directions aligned at rest)
   3. turn it so the strike (or the body) faces -Y, start the hips at x = y = 0, feet on the floor
   4. add a hand shape (CMU has no fingers): fist, open, knife, claw ...
+  5. feet (feet.py): planted feet pinned with leg IK, soles flat, toes on the floor, ankle error removed
 """
 import os, sys, json, math
 import bpy
@@ -15,6 +16,7 @@ from mathutils import Matrix, Vector, Quaternion
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from bvh import BVH
+import feet
 
 TMAP = {"pelvis": "Hips", "spine_01": "LowerBack", "spine_02": "Spine", "spine_03": "Spine1", "neck_01": "Neck", "Head": "Head"}
 for s, S_ in (("l", "Left"), ("r", "Right")):
@@ -149,6 +151,29 @@ def events(path):
     print(f"{os.path.basename(path)[:-4]} {bv.frames / 120:.1f}s: {txt}")
 
 
+def _deg(a, b):
+    return math.degrees(2 * math.acos(min(1.0, abs(a.dot(b)))))
+
+
+def despike(seq, passes=3):
+    """CMU data has one- and two-frame glitches: a bone flips ~180 degrees about its own axis, or jumps and comes
+    straight back. Flips are undone (half turn about the bone's axis) and spikes are replaced by the in-between."""
+    names = list(seq[0]["rots"]) if seq else []
+    flip = Quaternion((0, 1, 0), math.pi)
+    for n in names:
+        q = [fr["rots"][n] for fr in seq]
+        for i in range(1, len(q)):                                   # twist flips: keep the closer of q, q * flip
+            alt = q[i] @ flip
+            if _deg(alt, q[i - 1]) + 25 < _deg(q[i], q[i - 1]) and _deg(q[i], q[i - 1]) > 90: q[i] = alt
+        for _ in range(passes):
+            for w in (1, 2):                                         # spikes 1 or 2 frames wide
+                for i in range(1, len(q) - w):
+                    a, b = q[i - 1], q[i + w]
+                    if _deg(a, b) < 45 and max(_deg(q[i + k], a) for k in range(w)) > max(60, 2.5 * _deg(a, b)):
+                        for k in range(w): q[i + k] = a.slerp(b if a.dot(b) >= 0 else -b, (k + 1) / (w + 1))
+        for fr, x in zip(seq, q): fr["rots"][n] = x
+
+
 def build_move(spec, cmu):
     """spec: name, take, a, b (seconds), contact (seconds or None), bone (striking bone), face ('strike' | 'start' | 'end'),
     hands ('fist' or (left, right)), speed (1 = real time), tags, note."""
@@ -182,16 +207,42 @@ def build_move(spec, cmu):
         pts += [tails["hand_l"].z - 0.03, tails["hand_r"].z - 0.03]
         lows.append(min(pts))
     lift = -min(lows)
-    out = {"name": spec["name"], "fps": 30, "frames": len(frames), "source": f"CMU mocap {take}",
+    out = {"name": spec["name"], "fps": 30, "frames": None, "source": f"CMU mocap {take}",
            "contact": round((spec["contact"] * 120 - f0) / (4 * speed)) if spec.get("contact") is not None else None,
            "bone": spec.get("bone"), "hands": list(hands), "tags": spec.get("tags", []), "note": spec.get("note", ""),
            "bones": {}, "pelvis_loc": []}
+    seq = []
     for fr in frames:
         rots, pl, _, _ = rt.pose(fr, yaw, origin, lift, hp)
-        for n, q in rots.items():
+        seq.append({"rots": rots, "locs": {"pelvis": pl}})
+    despike(seq)
+    K = spec.get("loop", 0)
+    if K:                                                         # seamless loop: the last K frames fade into the first
+        N = len(seq); out_seq = []
+        for i in range(N - K):
+            if i < K:
+                w = (i / K) ** 2 * (3 - 2 * i / K); a_, b_ = seq[i + N - K], seq[i]
+                rots = {}
+                for n_, q in b_["rots"].items():
+                    q0 = a_["rots"][n_]; q1 = q if q0.dot(q) >= 0 else -q
+                    rots[n_] = q0.slerp(q1, w)
+                out_seq.append({"rots": rots, "locs": {"pelvis": a_["locs"]["pelvis"].lerp(b_["locs"]["pelvis"], w)}})
+            else: out_seq.append(seq[i])
+        seq = out_seq; frames = frames[:len(seq)]
+    if spec.get("feet", True):                                    # planted feet: pinned, soles flat, toes on the floor
+        if K:                                                     # solve three laps, keep the middle one: no seam
+            lap = len(seq)
+            tri = [{"rots": dict(fr["rots"]), "locs": dict(fr["locs"])} for _ in range(3) for fr in seq]
+            feet.solve(feet.Rest(rig()), tri, calibrate=True, relift=True)
+            seq = tri[lap:2 * lap]
+        else:
+            feet.solve(feet.Rest(rig()), seq, calibrate=True, relift=True)
+    out["frames"] = len(seq)
+    for fr in seq:
+        for n, q in fr["rots"].items():
             if n in TMAP or n in hp:
                 out["bones"].setdefault(n, []).append([round(x, 4) for x in q])
-        out["pelvis_loc"].append([round(x, 4) for x in pl])
+        out["pelvis_loc"].append([round(x, 4) for x in fr["locs"]["pelvis"]])
     for n in list(out["bones"]):                                  # constant channels (fingers) stored once
         v = out["bones"][n]
         if all(x == v[0] for x in v): out["bones"][n] = [v[0]]

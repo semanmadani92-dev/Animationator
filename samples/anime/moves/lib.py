@@ -87,3 +87,69 @@ def add_all(A, styles=(None, "anime")):
     for n in names():
         for s in styles: A[n + (("@" + s) if s else "")] = action(n, s)
     return A
+
+
+# ---------------------------------------------------------------- chaining moves without sliding back
+def _pelvis_xy(rig, act, f):
+    """armature-space pelvis position of `act` at frame f (rest data from `rig`, a UAL mannequin)."""
+    import layers as L
+    from mathutils import Matrix
+    p = L.sample(act, f); B = rig.data.bones
+    M = Matrix()
+    for n in ("root", "pelvis"):
+        b = B[n]; rel = (b.parent.matrix_local.inverted() @ b.matrix_local) if b.parent else b.matrix_local
+        l, q, _ = p.get(n, (Vector(), Quaternion(), None))
+        M = M @ rel @ Matrix.Translation(l) @ q.to_matrix().to_4x4()
+    return M.translation
+
+
+class Seq:
+    """A fighter's timeline as a chain of moves. Each move starts where the last one ended (a stepping punch moves the
+    fighter forward for good instead of sliding back when it blends out), blends are smoothstep cross-fades, and a
+    fight stance loops underneath.
+
+        s = M.Seq(A, H.src)                                   # base: the boxing guard, looping
+        t = s.play("mc_lunge_punch@anime", 30)                # returns the frame the move ends
+        s.play("mc_roundhouse_r@anime", t - 4)                # overlap a little: smoother
+        H.drive(s.layers, s.path(lambda t: (x0, 0, 0, yaw)), END)
+
+    s.carry(t) is the extra (x, y) the fighter has travelled by frame t, in the fighter's own frame (-Y = forward);
+    s.path() adds it to a path. Use s.contact(i) for the contact frame of the i-th move played."""
+    def __init__(self, A, rig, base="mc_guard_box_loop", base_speed=1.0):
+        import layers as L
+        self.A, self.rig, self.L = A, rig, L
+        self.layers = [(L.clip(A[base], 0, loop=True, speed=base_speed), lambda t: 1)]
+        self.items = []
+
+    def play(self, key, t0, speed=1.0, blend_in=4, blend_out=8, hold=0):
+        """play move `key` (A key, e.g. 'mc_jab_l@anime') from frame t0. blend_out: frames to fade back to the base
+        after the move ends (or into whatever is played next). hold: extra frames to hold the last pose."""
+        L, act = self.L, self.A[key]
+        f0, f1 = act.frame_range
+        t1 = t0 + (f1 - f0) / speed + hold
+        a, b = t0 - blend_in, t0
+        c, d = t1 - blend_out * 0.5, t1 + blend_out * 0.5
+        self.layers.append((L.clip(act, t0, speed=speed), lambda t, a=a, b=b, c=c, d=d: L.env(t, a, b, c, d)))
+        D = _pelvis_xy(self.rig, act, f1) - _pelvis_xy(self.rig, act, f0); D.z = 0
+        self.items.append(dict(key=key, t0=t0, t1=t1, c=c, d=d, D=D, speed=speed))
+        return int(round(t1))
+
+    def contact(self, i=-1):
+        it = self.items[i]; nm, _, st = it["key"].partition("@")
+        c = contact(nm, st or None)
+        return None if c is None else it["t0"] + c / it["speed"]
+
+    def carry(self, t):
+        v = Vector((0, 0, 0))
+        for it in self.items:
+            v += it["D"] * self.L.smooth((t - it["c"]) / max(it["d"] - it["c"], 1e-6))
+        return v
+
+    def path(self, base_path):
+        """wrap path(t) -> (x, y, z, yaw) so the fighter keeps the ground each move covered."""
+        from mathutils import Matrix
+        def fn(t):
+            x, y, z, yaw = base_path(t)
+            off = Matrix.Rotation(yaw, 3, "Z") @ self.carry(t)
+            return (x + off.x, y + off.y, z, yaw)
+        return fn

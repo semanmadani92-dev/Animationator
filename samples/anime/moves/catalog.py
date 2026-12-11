@@ -63,6 +63,10 @@ MOVES = [
          note="right arm block"),
     dict(name="mc_guard_box", take="14_01", a=0.4, b=2.1, hands="fist", face="start", tags=["stance", "loop"],
          note="boxing guard, bouncing on the feet (between punches)"),
+    dict(name="mc_guard_box_loop", take="14_01", a=0.15, b=2.2, loop=16, hands="fist", face="start", tags=["stance", "loop"],
+         note="boxing guard, light bounce, seamless loop: the default fight stance (lib.Seq)"),
+    dict(name="mc_guard_karate_loop", take="135_11", a=0.3, b=2.4, loop=16, hands="fist", face="start", tags=["stance", "loop"],
+         note="karate ready stance, seamless loop"),
     dict(name="mc_guard_karate", take="135_11", a=0.4, b=2.3, hands="fist", face="start", tags=["stance"],
          note="karate ready stance"),
     # ---- sword (the same motion works for blades on the hands)

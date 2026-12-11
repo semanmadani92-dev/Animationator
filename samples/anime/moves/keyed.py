@@ -10,7 +10,7 @@ Spine, neck and head bones: +x turn bends forward, +y twists, +z leans sideways.
 """
 import os, sys, json, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import mocap as MC
+import mocap as MC, feet
 from mathutils import Matrix, Vector, Quaternion, Euler
 
 DATA = os.path.join(HERE, "data")
@@ -100,18 +100,24 @@ def save(name, keys, contact=None, bone=None, tags=(), note="", hold_wobble=0.0)
     out = {"name": name, "fps": 30, "frames": n, "source": "hand-keyed (Animationator)", "contact": contact, "bone": bone,
            "hands": [], "tags": list(tags), "note": note, "bones": {}, "pelvis_loc": []}
     names = [b for b in keys[0][1].rots if not b.endswith("_end") and not b.endswith("_end_l") and not b.endswith("_end_r") and b != "root"]
+    seq = []
     for t in range(n):
         k = max(i for i, (f, _) in enumerate(keys) if f <= t)
         f0, p0 = keys[k]; f1, p1 = keys[min(k + 1, len(keys) - 1)]
         u = ease((t - f0) / (f1 - f0)) if f1 > f0 else 0.0
+        rots = {}
         for b in names:
             q0, q1 = p0.rots[b], p1.rots[b]
             if q0.dot(q1) < 0: q1 = -q1
             q = q0.slerp(q1, u)
             if hold_wobble and b in ("spine_02", "spine_03"):
                 q = q @ Euler((math.radians(hold_wobble * math.sin(t * 0.21)), 0, 0)).to_quaternion()
-            out["bones"].setdefault(b, []).append([round(x, 4) for x in q])
-        out["pelvis_loc"].append([round(x, 4) for x in p0.pl.lerp(p1.pl, u)])
+            rots[b] = q
+        seq.append({"rots": rots, "locs": {"pelvis": p0.pl.lerp(p1.pl, u)}})
+    feet.solve(feet.Rest(MC.rig()), seq)                          # feet stay planted while the body moves
+    for fr in seq:
+        for b in names: out["bones"].setdefault(b, []).append([round(x, 4) for x in fr["rots"][b]])
+        out["pelvis_loc"].append([round(x, 4) for x in fr["locs"]["pelvis"]])
     for b in list(out["bones"]):
         v = out["bones"][b]
         if all(x == v[0] for x in v): out["bones"][b] = [v[0]]
