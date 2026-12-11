@@ -23,5 +23,6 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 
 ## Animation
 - CC0 mannequin clips from Quaternius (Universal Animation Library), in `toolkit/3d-pack/animation/`.
+- The `mc_*` moves in `moves/` are motion capture from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu; BVH conversion by B. Hahne). It is free for research and commercial use. For a video that uses them, credit "Motion capture: CMU Graphics Lab Motion Capture Database". The `hk_*` moves are hand-keyed here.
 
 The characters themselves (Goku, Naruto, Sukuna, Gojo, Megumi) are copyrighted by their creators. The videos are fan content: fine to post, but monetised uploads can get copyright claims.

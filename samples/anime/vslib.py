@@ -36,11 +36,16 @@ def imp(path, keep_mesh=False):
 
 ACT = {}
 def clips():
-    """All 88 CC0 clips by name (UAL1 + UAL2)."""
+    """All 88 CC0 clips by name (UAL1 + UAL2), plus the move library (moves/README.md): A["mc_roundhouse_r"],
+    A["mc_roundhouse_r@anime"], A["hk_sign_dog"] ... (VS_MOVES=0 leaves the library out)."""
     if not ACT:
         for f in ("UAL2_mannequin_43anims.glb", "UAL1_unreal_rig_45anims.glb"):
             r, a = imp(PACK + f); ACT.update(a); bpy.data.objects.remove(r)
         for a in ACT.values(): a.use_fake_user = True
+        if os.environ.get("VS_MOVES", "1") != "0":        # the move library: mocap fight moves, reactions, hand signs
+            sys.path.insert(0, os.path.join(HERE, "moves"))
+            import lib as _moves
+            _moves.add_all(ACT)
     return ACT
 
 

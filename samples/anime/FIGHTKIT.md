@@ -9,6 +9,13 @@
 | `make_fight.sh` | One command per step: `check`, `motion`, `final`. |
 | `vslib.py` | Rendering: fast defaults, on twos, motion preview, the camera-cut fix. |
 
+## Move library (`moves/`)
+58 better fight moves sit next to the pack clips in `K.clips()`:
+- Real motion capture (`mc_*`): punches and combos, karate kicks, jump and spin kicks, blocks, flips, knockdowns and get-ups.
+- Hand-keyed moves (`hk_*`): hit flinches and staggers, hand signs, and energy charge, blast and beam poses.
+
+Add `@anime` for anime timing (a snappy strike with a held impact). `moves/lib.py` `contact(name, style)` gives the frame the hit lands. See `moves/README.md` for the full list, and `moves/reel.py` for a showreel on any character.
+
 ## Making a fight
 1. Copy `fight_template.py`, then edit the beat sheet: what happens, when, who hits whom, and how they react. Add the opponent's look and any special effects.
 2. Run `bash make_fight.sh myfight.py OUT ~/jjk_models check`.
