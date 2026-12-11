@@ -1,0 +1,50 @@
+# Fight kit: making a new vs fight faster
+
+## The files
+| File | What it does |
+|---|---|
+| `fight_template.py` | A working ~10 s fight. Copy it for a new fight and edit the **beat sheet** at the top. |
+| `fightkit.py` | Shared helpers: camera framing, **autocam** fixes, the **spacing solver**, the glitch checks. |
+| `beat_sfx.py` | The soundtrack, built from the fight's `beats.json` (hits, swishes, finisher, steps, voice lines). |
+| `make_fight.sh` | One command per step: `check`, `motion`, `final`. |
+| `vslib.py` | Rendering: fast defaults, on twos, motion preview, the camera-cut fix. |
+
+## Making a fight
+1. Copy `fight_template.py`, then edit the beat sheet: what happens, when, who hits whom, and how they react. Add the opponent's look and any special effects.
+2. Run `bash make_fight.sh myfight.py OUT ~/jjk_models check`.
+   - The solver places the opponent so every hit lands. You don't tune any gaps.
+   - The script prints every glitch it finds. Fix them until it reports 0.
+3. Run `bash make_fight.sh myfight.py OUT ~/jjk_models motion`.
+   - This builds the sound and a small full-motion preview with sound: about 3 min for 10 s on twos.
+   - Watch it before the long render.
+4. Run `bash make_fight.sh myfight.py OUT ~/jjk_models final`.
+   - This is the full render. Run it again after a restart and it picks up where it stopped.
+   - Add `VS_TWOS=1` to render on twos, which takes about half the time.
+5. Captions, cold open and credits: `edit.py`, the same as the existing `*_finish.sh` scripts.
+
+## What's automatic now
+- **Spacing:** `fk.solve_spacing` bakes, measures how far each strike falls short, moves the opponent, and repeats (usually 2–3 passes).
+  - A punch is measured along the fight axis.
+  - A sweep (`"hand_l+hand_r"`, such as a claw or a slash) is measured by how close it passes.
+  - A strike counts on whichever body part is nearest: head, chest or shoulders.
+  - A strike whose miss stops shrinking keeps its best spot instead of being pulled inside the body.
+- **Cameras:** `fk.autocam` wraps the shot list and fixes three things:
+  - A shot that barely moves gets a slow push-in.
+  - A camera inside a body gets pushed out.
+  - When a face would leave the frame, the camera backs off. It eases within the shot and never jumps across a cut.
+- **Checks** (`fk.*`): hits, the energy attack leaving the hand, teleports, feet, bodies overlapping or crossing, framing, the camera inside a body or under the floor, and 20 still frames.
+- **Rendering** (`vslib.render(..., shots=[first frames])`):
+  - 4 samples, with the scene kept loaded between frames. That's 15% faster than 6 samples and looks the same (SSIM 0.99).
+  - Frames on disk are skipped, so a restart resumes.
+  - `VS_TWOS=1`: every other frame of each shot, counted from the cut, with holds in between.
+  - The frames on each side of a cut are re-rendered without motion blur, automatically. There's no separate pass any more.
+  - `motion` mode: 270×480, 2 samples, every frame, at about 0.8 s a frame. It writes `<prefix>_motion.mp4` with frame numbers and sound (`VS_AUDIO`).
+
+## Measured (this machine: 4 CPU cores, no graphics card)
+| Setting | Time per frame | Looks the same? |
+|---|---|---|
+| 6 samples (Sukuna vs 035 final) | 9.8 s | — |
+| 4 samples + scene kept loaded | 8.3 s | yes (0.99) |
+| Compositor motion blur | 12.2 s | no (0.92–0.97): not used |
+| EEVEE on the CPU | ~95 s | not used |
+| Motion preview | 0.8 s | preview only |

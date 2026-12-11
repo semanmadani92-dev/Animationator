@@ -5,7 +5,7 @@ Both lunge at once: Blue (from his hand) drags them up into each other. Red (fro
 The first one calls his name... and charges into Hollow Purple. Gojo walks off, hears his name again, and turns
 around to a whole pack in the dark. Hits get flinches and staggers; nothing falls over except to the finisher.
 
-  ~/blendervenv/bin/python gojo_vs_939.py -- preview|final|check OUT JJK_MODELS [frames | a-b]
+  ~/blendervenv/bin/python gojo_vs_939.py -- preview|motion|final|check OUT JJK_MODELS [frames | a-b]
   JJK_MODELS holds gojo/gojo.fbx and scp939.glb (the original low-poly 939 from last-light/kit3d/scp939/hound.js,
   exported with kit3d/scp939export/export.js).
   check: no render. Bakes everything and prints every glitch it can measure (hits that miss, attacks that touch
@@ -763,4 +763,4 @@ else:
     if os.environ.get("G939_CUTS"):                                         # the frames either side of a camera cut, without motion blur
         K.MOTION_BLUR = False; args = args[:3] + [",".join(str(f) for s0 in SHOTS[1:] for f in (s0[0] - 1, s0[0]))]
         print("CUTS", args[3])
-    K.render(MODE, OUT, "g939", END, args[3:], samples=K_SAMPLES if MODE == "final" else 16)
+    K.render(MODE, OUT, "g939", END, args[3:], samples=K_SAMPLES if MODE == "final" else 16, shots=None if os.environ.get("G939_CUTS") else [s[0] for s in SHOTS])

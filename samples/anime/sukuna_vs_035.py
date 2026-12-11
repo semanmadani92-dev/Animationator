@@ -5,7 +5,7 @@ again; it staggers and keeps walking ("This body is already dead"). A hook sends
 forms in his hand and burns the host down (the only fall). The mask pops off, crying... Dismantle cannot even
 scratch it. It smiles. The sludge lifts it to Sukuna's face: "Put me on." His hand comes up... ROUND 2.
 
-  ~/blendervenv/bin/python sukuna_vs_035.py -- preview|final|check OUT JJK_MODELS [frames | a-b]
+  ~/blendervenv/bin/python sukuna_vs_035.py -- preview|motion|final|check OUT JJK_MODELS [frames | a-b]
   JJK_MODELS holds yuji/yuji.fbx (bash ../jjk/get_models.sh ~/jjk_models).
   check: no render. Bakes everything and prints every glitch it can measure (hits that miss, attacks that do not
   come out of his hand, teleports, feet, bodies inside each other, framing, still stretches). Fix to zero first.
@@ -832,4 +832,4 @@ else:
     if os.environ.get("S035_CUTS"):                                         # the frames either side of a camera cut, without motion blur
         K.MOTION_BLUR = False; args = args[:3] + [",".join(str(f) for s0 in SHOTS[1:] for f in (s0[0] - 1, s0[0]))]
         print("CUTS", args[3])
-    K.render(MODE, OUT, "s035", END, args[3:], samples=K_SAMPLES)
+    K.render(MODE, OUT, "s035", END, args[3:], samples=K_SAMPLES, shots=None if os.environ.get("S035_CUTS") else [s[0] for s in SHOTS])

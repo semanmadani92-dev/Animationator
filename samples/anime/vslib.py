@@ -240,23 +240,44 @@ def constant(obj_or_data):
 # ---------------------------------------------------------------- output
 VOLUME_STEP = 4.0
 MOTION_BLUR = True
-def render(mode, out, prefix, end, args, bloom=0.9, samples=16):
+FAST_SPP = 4          # measured on the Sukuna fight: 4 samples + persistent data = 15% faster than 6, SSIM 0.99 (same look)
+
+
+def key_frames(shots, end, twos):
+    """frames that get rendered. On twos (anime style) every other frame of each shot, counted from the shot's first
+    frame, so a cut always lands on a fresh frame; the frames between hold the previous one."""
+    if not twos or not shots: return list(range(end + 1))
+    starts = sorted(set([0] + [s for s in shots if 0 < s <= end]))
+    keys = []
+    for i, s0 in enumerate(starts):
+        s1 = starts[i + 1] if i + 1 < len(starts) else end + 1
+        keys += list(range(s0, s1, 2))
+    return keys
+
+
+def _fill_holds(out, prefix, end, keys):
+    import shutil
+    last = None; ks = set(keys)
+    for f in range(end + 1):
+        p = os.path.join(out, f"{prefix}_{f:04d}.png")
+        if f in ks: last = p if os.path.exists(p) else last
+        elif last: shutil.copyfile(last, p)
+
+
+def render(mode, out, prefix, end, args, bloom=0.9, samples=16, shots=None):
+    """mode: preview (a few stills), motion (every frame, small and fast, made into an mp4 to check the motion) or final.
+    shots: first frames of the camera shots. With them, VS_TWOS=1 renders on twos, and the final pass re-renders the
+    frames at each cut without motion blur (a blurred cut frame smears the two shots together).
+    Env: VS_SPP (samples), VS_PERSIST=0 (turn off keeping the scene loaded between frames), VS_AUDIO (motion mp4 sound)."""
     ng = bpy.data.node_groups.new("Comp", "CompositorNodeTree")
     ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
     rl = ng.nodes.new("CompositorNodeRLayers"); gl = ng.nodes.new("CompositorNodeGlare"); go = ng.nodes.new("NodeGroupOutput")
     gl.inputs["Type"].default_value = "Bloom"; gl.inputs["Quality"].default_value = "High"
     gl.inputs["Threshold"].default_value = 0.9; gl.inputs["Strength"].default_value = bloom; gl.inputs["Size"].default_value = 0.9
-    vblur = os.environ.get("VS_VBLUR") == "1" and mode != "preview" and MOTION_BLUR   # motion blur in the compositor (fast) instead of in Cycles
-    if vblur:
-        bpy.context.view_layer.use_pass_vector = True; bpy.context.view_layer.use_pass_z = True
-        vb = ng.nodes.new("CompositorNodeVecBlur"); vb.inputs["Samples"].default_value = 32; vb.inputs["Shutter"].default_value = 0.5
-        ng.links.new(rl.outputs["Image"], vb.inputs["Image"]); ng.links.new(rl.outputs["Vector"], vb.inputs["Speed"]); ng.links.new(rl.outputs["Depth"], vb.inputs["Depth"])
-        ng.links.new(vb.outputs["Image"], gl.inputs["Image"])
-    else: ng.links.new(rl.outputs["Image"], gl.inputs["Image"])
-    ng.links.new(gl.outputs["Image"], go.inputs[0])
-    S.render.use_persistent_data = os.environ.get("VS_PERSIST") == "1"           # keep the scene loaded between frames
+    ng.links.new(rl.outputs["Image"], gl.inputs["Image"]); ng.links.new(gl.outputs["Image"], go.inputs[0])
     S.compositing_node_group = ng; S.render.compositor_device = "CPU"
     S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.use_denoising = True
+    S.render.use_persistent_data = os.environ.get("VS_PERSIST", "1") != "0"        # keep the scene loaded between frames
     S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"
     S.cycles.volume_step_rate = VOLUME_STEP
     os.makedirs(out, exist_ok=True)
@@ -266,21 +287,39 @@ def render(mode, out, prefix, end, args, bloom=0.9, samples=16):
         for f in frames:
             S.frame_set(f); S.render.filepath = os.path.join(out, f"{prefix}_{f:04d}.png")
             bpy.ops.render.render(write_still=True)
+        return
+    twos = os.environ.get("VS_TWOS") == "1"
+    keys = key_frames(shots, end, twos)
+    if mode == "motion":
+        S.render.resolution_x, S.render.resolution_y = 270, 480; S.cycles.samples = 2; S.render.use_motion_blur = False
+        S.cycles.max_bounces = 2; S.cycles.diffuse_bounces = 1; S.cycles.glossy_bounces = 1; S.cycles.volume_step_rate = max(VOLUME_STEP, 8.0)
     else:
-        S.render.resolution_x, S.render.resolution_y = 720, 1280; S.cycles.samples = samples
-        S.render.use_motion_blur = MOTION_BLUR and not vblur; S.render.motion_blur_shutter = 0.5
-        S.render.filepath = os.path.join(out, prefix + "_")
-        S.frame_start, S.frame_end = 0, end
-        if args and "," in args[0]:                    # a list of single frames (e.g. re-doing camera-cut frames)
-            for f in [int(x) for x in args[0].split(",")]:
-                p = os.path.join(out, f"{prefix}_{f:04d}.png")
-                if os.path.exists(p): continue
-                S.frame_set(f); S.render.filepath = p; bpy.ops.render.render(write_still=True)
-            return
-        if args:
-            a, b = args[0].split("-"); S.frame_start, S.frame_end = int(a), int(b)
-        S.render.use_overwrite = False                 # resume: skip frames already on disk
-        bpy.ops.render.render(animation=True)
+        S.render.resolution_x, S.render.resolution_y = 720, 1280
+        S.cycles.samples = int(os.environ.get("VS_SPP", samples))
+        S.render.use_motion_blur = MOTION_BLUR; S.render.motion_blur_shutter = 0.5
+    frames = keys
+    if args and "," in args[0]: frames = [int(x) for x in args[0].split(",")]          # a list of single frames
+    elif args: a, b = args[0].split("-"); frames = [f for f in keys if int(a) <= f <= int(b)]
+    for f in frames:                                                                    # resumable: skips frames on disk
+        p = os.path.join(out, f"{prefix}_{f:04d}.png")
+        if os.path.exists(p): continue
+        S.frame_set(f); S.render.filepath = p; bpy.ops.render.render(write_still=True)
+    if mode == "final" and shots and MOTION_BLUR and not args:                          # the cut frames, without blur
+        done_p = os.path.join(out, ".cuts_done"); done = set(open(done_p).read().split()) if os.path.exists(done_p) else set()
+        S.render.use_motion_blur = False
+        for f in sorted({g for s0 in shots if 0 < s0 <= end for g in (s0 - 1, s0)} & set(keys)):
+            if str(f) in done: continue
+            S.frame_set(f); S.render.filepath = os.path.join(out, f"{prefix}_{f:04d}.png"); bpy.ops.render.render(write_still=True)
+            with open(done_p, "a") as fh: fh.write(f"{f}\n")
+        S.render.use_motion_blur = MOTION_BLUR
+    if twos and not args: _fill_holds(out, prefix, end, keys)
+    if mode == "motion" and not args:                                                   # one small mp4 with frame numbers
+        import subprocess
+        mp4 = os.path.join(out, prefix + "_motion.mp4")
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", os.path.join(out, prefix + "_%04d.png")]
+        if os.environ.get("VS_AUDIO"): cmd += ["-i", os.environ["VS_AUDIO"], "-shortest"]
+        cmd += ["-vf", f"drawtext=fontfile={FONT}:text='%{{frame_num}}':x=6:y=6:fontsize=18:fontcolor=yellow:borderw=2", "-pix_fmt", "yuv420p", mp4]
+        subprocess.run(cmd, check=True); print("MOTION", mp4)
 
 
 # ---------------------------------------------------------------- smoke / dust puffs and clones
