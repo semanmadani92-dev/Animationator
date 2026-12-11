@@ -5,7 +5,7 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 ## Character models (fan models, downloaded by `get_models.py`, not stored in git)
 - **Goku:** "Goku (Rigged & Animated)" by Kari, https://sketchfab.com/3d-models/goku-rigged-animated-3ed060df9f4a4134963e61f3ca95ee7d, CC-BY-4.0.
 - **Naruto:** "Naruto Uzumaki (Running Animation)" by Monhoo, https://sketchfab.com/3d-models/naruto-uzumaki-running-animation-e18903ef372b4be6b4d1935815f21a6f, CC-BY-4.0.
-- **Yuji/Sukuna, Gojo:** fan models by risqi26 (https://www.deviantart.com/risqi26), from https://github.com/hoch98/3D-Model-Animation-Test. See `../jjk/HANDOFF.md`.
+- **Yuji/Sukuna, Gojo, Megumi:** fan models by risqi26 (https://www.deviantart.com/risqi26), from https://github.com/hoch98/3D-Model-Animation-Test. See `../jjk/HANDOFF.md`.
 
 ## SCPs (SCP Wiki, CC BY-SA 3.0)
 - **SCP-173** by Moto42: https://scp-wiki.wikidot.com/scp-173
@@ -15,12 +15,13 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - **SCP-106** (SCP Wiki): https://scp-wiki.wikidot.com/scp-106
 - **SCP-939** (SCP Wiki): https://scp-wiki.wikidot.com/scp-939. The hound model in `gojo_vs_939.py` is original (built procedurally in the D-class kit, `scp939export/`).
 - **SCP-035** (SCP Wiki): https://scp-wiki.wikidot.com/scp-035. The mask and the host in `sukuna_vs_035.py` are original (the mask is built procedurally; the host is the CC0 Quaternius mannequin).
+- **SCP-076** by Kain Pathos Crow, rewritten by DrClef: https://scp-wiki.wikidot.com/scp-076. Able in `megumi_vs_076.py` is the CC0 Quaternius mannequin with procedural blades; the stone cube is procedural; the Divine Dogs reuse the original 939 rig, recoloured.
 
 ## Sound
-- Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py, *_939_sfx.py and *_035_sfx.py mixes).
-- The 939's mimic whispers and SCP-035's voice are designed voices (Qwen3-TTS VoiceDesign), not anyone's real voice.
+- Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py, *_939_sfx.py and *_035_sfx.py mixes and beat_sfx.py).
+- The 939's mimic whispers, SCP-035's voice, and Able's and Megumi's lines in Megumi vs SCP-076 are designed voices (Qwen3-TTS VoiceDesign), not anyone's real voice (Megumi's is not his actor's).
 
 ## Animation
 - CC0 mannequin clips from Quaternius (Universal Animation Library), in `toolkit/3d-pack/animation/`.
 
-The characters themselves (Goku, Naruto, Sukuna, Gojo) are copyrighted by their creators. The videos are fan content: fine to post, but monetised uploads can get copyright claims.
+The characters themselves (Goku, Naruto, Sukuna, Gojo, Megumi) are copyrighted by their creators. The videos are fan content: fine to post, but monetised uploads can get copyright claims.
