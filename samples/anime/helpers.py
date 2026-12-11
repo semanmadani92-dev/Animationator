@@ -46,8 +46,19 @@ def key_frames_only(shots, end):
     return keys
 
 
+def fetch_assets(models):
+    """models the fight needs that the public download doesn't have (e.g. scp939.glb) live under assets/ in the scratch dataset"""
+    from huggingface_hub import HfApi, hf_hub_download
+    import shutil
+    for n in HfApi().list_repo_files(REPO, repo_type="dataset"):
+        if n.startswith("assets/") and not os.path.exists(os.path.join(models, os.path.basename(n))):
+            os.makedirs(models, exist_ok=True)
+            shutil.copy(hf_hub_download(REPO, n, repo_type="dataset"), os.path.join(models, os.path.basename(n))); print("fetched", n)
+
+
 def part(script, models, rng, job):
     from huggingface_hub import HfApi
+    fetch_assets(models)
     out = os.path.expanduser(f"~/helper_{job}_{rng}")
     env = dict(os.environ, VS_TWOS="1")
     log = open(out + ".log", "a")
