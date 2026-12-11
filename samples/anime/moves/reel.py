@@ -49,6 +49,9 @@ for m in bpy.data.materials:                                 # drop links to tex
     for nd in list(m.node_tree.nodes):
         if nd.type == "TEX_IMAGE" and nd.image and not nd.image.has_data:
             for ln in list(nd.outputs[0].links): m.node_tree.links.remove(ln)
+            nd.image = None                                   # Workbench would draw it magenta
+    if "xie" in m.name.lower():                                # (Megumi's shoes) plain dark
+        m.diffuse_color = (0.03, 0.03, 0.035, 1)
 layers = [(L.clip(A["Idle_Loop"], 0, loop=True), lambda t: 1)]
 for s0, n, key, speed, _ in segs:
     layers.append((L.clip(A[key], s0, speed=speed), lambda t, s0=s0, n=n: 1.0 if s0 <= t < s0 + n else 0.0))
@@ -56,7 +59,8 @@ H.drive(layers, lambda t: (0, 0, 0, 0), END, track=("Hips",))
 
 bpy.ops.mesh.primitive_plane_add(size=30)
 S.render.engine = "BLENDER_WORKBENCH"; sh = S.display.shading
-sh.light = "STUDIO"; sh.color_type = "TEXTURE"; sh.show_shadows = True; sh.show_cavity = True; sh.show_object_outline = True
+sh.light = "STUDIO"; sh.color_type = "TEXTURE"
+S.world = bpy.data.worlds.new("W"); S.world.color = (0.035, 0.035, 0.045); sh.show_shadows = True; sh.show_cavity = True; sh.show_object_outline = True
 S.render.resolution_x, S.render.resolution_y = 540, 960
 cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); S.collection.objects.link(cam); S.camera = cam
 cam.data.lens = 32
