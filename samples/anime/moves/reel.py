@@ -1,6 +1,7 @@
 """Showreel of the move library on a character: each move in turn, its name on screen (Workbench render, fast).
 
   ~/blendervenv/bin/python reel.py MODEL.fbx OUT_DIR [height_m]        -> OUT_DIR/reel.mp4
+  REEL=all ... : every move in the library, plus one labeled clip per move -> OUT_DIR/clips/NN_name.mp4
 """
 import os, sys, subprocess, math
 import bpy
@@ -34,6 +35,13 @@ REEL = [("mc_guard_box", None, 1, "guard (mocap)"),
         ("hk_beckon", None, 1, "taunt: come on"),
         ("mc_backflip", None, 1, "backflip"), ("mc_side_flip", None, 1, "side flip"), ("mc_cartwheel", None, 1, "cartwheel"),
         ("mc_flip_fall", None, 1, "knockdown: flip and crash"), ("mc_getup_back", None, 1.6, "get up (x1.6)")]
+
+if os.environ.get("REEL") == "all":                          # every move; strikes in anime timing, get-ups sped up
+    REEL = []
+    for nm in M.names():
+        tg = M.info(nm).get("tags", [])
+        st = "anime" if set(tg) & {"punch", "kick", "sword"} else None
+        REEL.append((nm, st, 1.6 if "getup" in tg else 1, nm))
 
 segs, t = [], 0
 for name, style, speed, label in REEL:
@@ -86,3 +94,19 @@ subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", 
                 "-vf", draw + f",drawtext=fontfile={K.FONT}:text='move library':x=20:y=20:fontsize=24:fontcolor=white:borderw=2",
                 "-pix_fmt", "yuv420p", "-crf", "20", os.path.join(OUT, "reel.mp4")], check=True)
 print("REEL", os.path.join(OUT, "reel.mp4"), END + 1, "frames")
+
+if os.environ.get("REEL") == "all":                          # one clip per move: id on top, what it is at the bottom
+    import textwrap
+    cd = os.path.join(OUT, "clips"); os.makedirs(cd, exist_ok=True)
+    for i, (s0, n, key, speed, _) in enumerate(segs, 1):
+        nm = key.split("@")[0]; d = M.info(nm)
+        top, bot = os.path.join(cd, ".top.txt"), os.path.join(cd, ".bot.txt")
+        extra = (["anime timing"] if "@" in key else []) + ([f"x{speed:g} speed"] if speed != 1 else [])
+        open(top, "w").write(nm)
+        open(bot, "w").write("\n".join(textwrap.wrap(d.get("note", ""), 30)[:3] + ([" / ".join(extra)] if extra else [])))
+        vf = (f"drawtext=fontfile={K.FONT}:textfile={top}:x=(w-tw)/2:y=40:fontsize=34:fontcolor=white:borderw=3,"
+              f"drawtext=fontfile={K.FONT}:textfile={bot}:x=(w-tw)/2:y=h-th-60:fontsize=28:fontcolor=white:borderw=3:line_spacing=8")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-start_number", str(s0),
+                        "-i", os.path.join(frames, "%04d.png"), "-frames:v", str(n), "-vf", vf,
+                        "-pix_fmt", "yuv420p", "-crf", "22", os.path.join(cd, f"{i:02d}_{nm}.mp4")], check=True)
+    print("CLIPS", cd, len(segs))
