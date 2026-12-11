@@ -77,6 +77,9 @@ for i, b in enumerate(BEATS["beats"]):
         swish(h - 3 - (i % 2), 7 + (i % 5), 0.18, pan); punch(h, 0.45 + 0.1 * (b["push"] > 0.25), -pan)
         if b["push"] > 0.25: boom(h, 0.12, 60)
     if b["name"] == BEATS["finisher"]: put("sfx100/slam_04.ogg", h + 22, 0.18, -pan, 0.75, 9)
+# ---- extra sounds the fight script lists ("fx": [{"file": "creature/howl.ogg", "frame": 300, "gain": 0.1, "rate": 1.0, "pan": 0.0, "lp": 0}])
+for fx in BEATS.get("fx", []):
+    put(fx["file"], fx["frame"], fx.get("gain", 0.1), fx.get("pan", 0.0), fx.get("rate", 1.0), fx.get("lp", 0))
 # ---- voice lines
 for ln in BEATS.get("lines", []):
     if VO: put(os.path.join(VO, ln["file"]), ln["frame"], ln.get("gain", 0.36), ln.get("pan", 0.0))
