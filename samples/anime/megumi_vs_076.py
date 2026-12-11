@@ -43,11 +43,11 @@ BEATS = [
 WAIT = {"claw": 488}                     # Able stands his ground (fighting the dogs) until this frame, then walks in
 CHARGE, FLY = 30, 4
 START_X = 3.3
-END = 960
+END = 930
 SIGN, RISE = 268, 298                    # the hand sign; the dogs rise out of his shadow
 BITE_W, BITE_B = 372, 398                # white dog bites Able's sword arm, black dog his leg
 CUT_W, CUT_B = 433, 460                  # Able cuts them: they sink back into the shadow
-GETUP, RISEN = 872, 918                  # Able gets back up
+GETUP, RISEN = 845, 891                  # Able gets back up
 BLADES_OUT = (26, 46)
 SHOTS = [  # (first frame, kind, lens, subjects to keep in frame)
     (0,   "open",    24, "M"),
@@ -68,7 +68,7 @@ SHOTS = [  # (first frame, kind, lens, subjects to keep in frame)
     (706, "charge",  30, "H"),
     (768, "impact",  20, "M"),
     (800, "down",    26, "M"),
-    (860, "getup",   30, "M"),
+    (836, "getup",   30, "M"),
 ]
 SHAKES = ((108, 0.015, 3), (142, 0.012, 3), (160, 0.018, 3), (206, 0.02, 3), (246, 0.03, 4), (BITE_W, 0.02, 4), (BITE_B, 0.015, 3),
           (CUT_W, 0.025, 4), (CUT_B, 0.02, 4), (536, 0.02, 4), (576, 0.012, 3), (594, 0.018, 3), (640, 0.025, 4), (680, 0.03, 4), (772, 0.07, 7))
