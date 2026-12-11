@@ -1,5 +1,6 @@
 """Split a final render across helper cloud sessions, then gather their frames back.
 
+  python helpers.py prep  SCRIPT MODELS JOB           (here, once) build the scene, save it as one file, upload it as JOB/scene.blend
   python helpers.py split SCRIPT END N                prints N frame ranges with about the same number of frames to render
   python helpers.py part  SCRIPT MODELS A-B JOB       (on a helper) render frames A-B, upload them to the scratch dataset
   python helpers.py gather JOB OUTDIR                 download every part of JOB into OUTDIR (then run the final step to fill holds)
@@ -56,13 +57,29 @@ def fetch_assets(models):
             shutil.copy(hf_hub_download(REPO, n, repo_type="dataset"), os.path.join(models, os.path.basename(n))); print("fetched", n)
 
 
-def part(script, models, rng, job):
+def prep(script, models, job):
+    """Build the scene once (models, spacing, baking) and upload it, so helpers skip the ~6 min build."""
     from huggingface_hub import HfApi
-    fetch_assets(models)
+    blend = os.path.join(tempfile.gettempdir(), f"{job}_scene.blend")
+    env = dict(os.environ, VS_SAVE_BLEND=blend)
+    subprocess.run([sys.executable, script, "--", "final", tempfile.mkdtemp(), models], env=env, check=True,
+                   stdout=subprocess.DEVNULL)
+    HfApi().upload_file(path_or_fileobj=blend, path_in_repo=f"{job}/scene.blend", repo_id=REPO, repo_type="dataset")
+    print(f"PREP DONE: {job}/scene.blend ({os.path.getsize(blend) >> 20} MB)")
+
+
+def part(script, models, rng, job):
+    from huggingface_hub import HfApi, hf_hub_download
     out = os.path.expanduser(f"~/helper_{job}_{rng}")
     env = dict(os.environ, VS_TWOS="1")
     log = open(out + ".log", "a")
-    subprocess.run([sys.executable, script, "--", "final", out, models, rng], env=env, stdout=log, stderr=log, check=True)
+    if f"{job}/scene.blend" in HfApi().list_repo_files(REPO, repo_type="dataset"):     # built once: just open and render
+        blend = hf_hub_download(REPO, f"{job}/scene.blend", repo_type="dataset")
+        cmd = [sys.executable, os.path.join(HERE, "render_blend.py"), blend, "final", out, rng]
+    else:                                                                              # old way: build the scene here
+        fetch_assets(models)
+        cmd = [sys.executable, script, "--", "final", out, models, rng]
+    subprocess.run(cmd, env=env, stdout=log, stderr=log, check=True)
     pngs = [f for f in os.listdir(out) if f.endswith(".png")]
     tar = os.path.join(tempfile.gettempdir(), f"{job}_{rng}.tar")
     with tarfile.open(tar, "w") as t:
@@ -75,7 +92,7 @@ def part(script, models, rng, job):
 def gather(job, outdir):
     from huggingface_hub import HfApi, hf_hub_download
     os.makedirs(outdir, exist_ok=True)
-    names = [f for f in HfApi().list_repo_files(REPO, repo_type="dataset") if f.startswith(job + "/")]
+    names = [f for f in HfApi().list_repo_files(REPO, repo_type="dataset") if f.startswith(job + "/") and f.endswith(".tar")]
     cuts = set()
     for n in names:
         p = hf_hub_download(REPO, n, repo_type="dataset", local_dir=tempfile.mkdtemp())
@@ -100,7 +117,8 @@ def clean(job):
 
 if __name__ == "__main__":
     cmd, a = sys.argv[1], sys.argv[2:]
-    if cmd == "split": split(a[0], int(a[1]), int(a[2]))
+    if cmd == "prep": prep(os.path.abspath(a[0]), os.path.abspath(a[1]), a[2])
+    elif cmd == "split": split(a[0], int(a[1]), int(a[2]))
     elif cmd == "part": part(os.path.abspath(a[0]), os.path.abspath(a[1]), a[2], a[3])
     elif cmd == "gather": gather(a[0], a[1])
     elif cmd == "clean": clean(a[0])

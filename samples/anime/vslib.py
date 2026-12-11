@@ -280,6 +280,16 @@ def render(mode, out, prefix, end, args, bloom=0.9, samples=16, shots=None):
     S.render.use_persistent_data = os.environ.get("VS_PERSIST", "1") != "0"        # keep the scene loaded between frames
     S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"
     S.cycles.volume_step_rate = VOLUME_STEP
+    if os.environ.get("VS_SAVE_BLEND"):                 # build once: save the finished scene for helper machines
+        import json
+        p = os.environ["VS_SAVE_BLEND"]
+        S["vs_params"] = json.dumps(dict(prefix=prefix, end=end, bloom=bloom, samples=samples, shots=list(shots or [])))
+        for im in bpy.data.images:                       # pack what exists; some fan models point at missing files
+            if im.source == "FILE" and not im.packed_file and os.path.exists(bpy.path.abspath(im.filepath)): im.pack()
+        for f in bpy.data.fonts:
+            if not f.packed_file and f.filepath != "<builtin>" and os.path.exists(bpy.path.abspath(f.filepath)): f.pack()
+        bpy.ops.wm.save_as_mainfile(filepath=p, compress=True)
+        print("SAVED", p); return
     os.makedirs(out, exist_ok=True)
     if mode == "preview":
         S.render.resolution_x, S.render.resolution_y = 360, 640; S.cycles.samples = 10

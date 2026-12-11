@@ -50,8 +50,15 @@
 | Motion preview | 0.8 s | preview only |
 
 ## Helper machines (split the final render)
-The environment's setup script installs Blender and the models on every new cloud session, so a helper can start rendering in about a minute.
-1. `~/blendervenv/bin/python helpers.py split SCRIPT END 5`: prints 5 frame ranges with even work.
-2. Each helper runs `~/blendervenv/bin/python helpers.py part SCRIPT /root/jjk_models A-B JOB`: renders its keys plus the cut frames in its range, then uploads a tar to the private scratch dataset.
-3. Back here: `helpers.py gather JOB OUT/frames`, then `make_fight.sh ... final` (everything is already on disk, so it only fills the held frames), then `helpers.py clean JOB`.
+The environment's setup script installs Blender and the models. The environment saves that setup, so a new helper is ready in about 30 s.
+1. **Build once, here:** `~/blendervenv/bin/python helpers.py prep SCRIPT ~/jjk_models JOB`.
+   - Builds the scene (models, spacing, baking: about 6–7 min) and saves it as one file, about 40 MB, with textures packed in.
+   - Uploads it as `JOB/scene.blend` to the private scratch dataset.
+2. `helpers.py split SCRIPT END 5`: prints 5 frame ranges with even work.
+3. Each helper runs `helpers.py part SCRIPT /root/jjk_models A-B JOB`.
+   - If `JOB/scene.blend` exists, the helper opens it (about 5 s) and renders right away. Otherwise it builds the scene itself, the old way.
+   - It renders its keys plus the cut frames in its range, then uploads a tar.
+4. Back here: `helpers.py gather JOB OUT/frames`, then `make_fight.sh ... final` (it only fills the held frames), then `helpers.py clean JOB`.
+
+`render_blend.py SCENE.blend MODE OUT [range]` renders any saved scene directly. It gives the same frames as the script (SSIM 1.00).
 A Haiku helper makes the same frames as any other session: Blender draws them, not the agent.
