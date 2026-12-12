@@ -251,7 +251,7 @@ def m_y(t):
 def m_where(xs, t):
     """(x, y, z, yaw): hidden before it appears and while it's gone; at the end, right behind Yuji"""
     if t < APPEAR or GONE <= t < BACK: return (HIDDEN.x, HIDDEN.y, 0, FACE_L)
-    if t >= BACK: return (hx(BACK) - 0.85, 0.12, 0, FACE_R)
+    if t >= BACK: return (HT_["Hips"][BACK].x - 0.85, HT_["Hips"][BACK].y + 0.12, 0, FACE_R)   # where Yuji really stands (his moves carry him)
     return (xs[t], m_y(t), 0, FACE_L)
 
 
@@ -438,7 +438,7 @@ def override(i, t, u, loc, look):
     if kind == "charge": return fk.fit(fk.pool(t, lambda k: hpts(k) + [HT_["RightHand"][k]], END), lens, -0.65 + 0.3 * u, 0.0, dmin=1.2)
     if kind == "impact": return fk.fit(fk.pool(t, lambda k: mpts(k) + [P_HIT, MX[min(k + 10, END)] * AXIS + Vector((0.9, 0, 0.3))], END), lens, 0.5 - 0.15 * u, 0.15)
     if kind == "down": return fk.fit(fk.pool(t, lambda k: (mpts(k) + [MT["foot_l"][k]]) if VIS(k) else [Vector((MX[GONE - 1], 0, 0.1)), Vector((MX[GONE - 1] + 1.2, 0, 0.5))], END), lens, 0.3 + 0.15 * u, 0.6, dmin=2.2)
-    if kind == "phone": return fk.fit([PHONE + Vector((0, 0, 0.03)), PHONE + Vector((0.12, 0, 0.08))], lens, -0.3 + 0.35 * u, 0.9, dmin=0.32)
+    if kind == "phone": return PHONE + Vector((0.22, -0.42, 0.62)) * (1.0 - 0.25 * u), PHONE + Vector((0, 0, 0.01))     # looking down at the screen, pushing in
     if kind == "final": return fk.fit(fk.pool(t, lambda k: hpts(k) + [SH[k] + Vector((-0.9, 0.1, 0.5)), SH[k] - Vector((0.9, -0.1, 1.5))], END), lens, 0.55 - 0.1 * u, 0.05, dmin=2.0)
     return loc, look
 
