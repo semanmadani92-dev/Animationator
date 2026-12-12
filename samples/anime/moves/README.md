@@ -45,6 +45,7 @@ Raw mocap feet curl their toes up, roll the ankles and hover. Every move is clea
 - **`hk_*`: hand-keyed** in `keyed.py`. These are the things motion capture doesn't have:
   - Hit reactions (flinch and stagger only; no knockdowns).
   - Hand signs and energy poses, built with arm IK on a fighting stance.
+  - Overlap (`keyed.overlap`): the spine, head and arms follow the keyed poses through damped springs, so they trail the body a frame or two and settle with a touch of overshoot instead of moving like a puppet.
 
 ## Timing styles
 - **Real time** (`A[name]`): the motion as captured.
