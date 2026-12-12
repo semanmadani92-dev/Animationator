@@ -10,9 +10,11 @@
 | `vslib.py` | Rendering: fast defaults, on twos, motion preview, the camera-cut fix. |
 
 ## Move library (`moves/`)
-58 better fight moves sit next to the pack clips in `K.clips()`:
+60 better fight moves sit next to the pack clips in `K.clips()`:
 - Real motion capture (`mc_*`): punches and combos, karate kicks, jump and spin kicks, blocks, flips, knockdowns and get-ups.
 - Hand-keyed moves (`hk_*`): hit flinches and staggers, hand signs, and energy charge, blast and beam poses.
+
+Feet are cleaned automatically (flat planted soles, no skating, toes on the floor; `moves/feet.py`). To chain moves smoothly use `M.Seq` (root motion: a fighter keeps the ground a move covers, seamless stance loop underneath).
 
 Add `@anime` for anime timing (a snappy strike with a held impact). `moves/lib.py` `contact(name, style)` gives the frame the hit lands. See `moves/README.md` for the full list, and `moves/reel.py` for a showreel on any character.
 

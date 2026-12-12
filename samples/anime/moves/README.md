@@ -10,6 +10,33 @@ M.contact("mc_roundhouse_r", "anime")        # frame (from t0) where the kick la
 M.info("mc_roundhouse_r")["bone"]            # "ball_r": the part that lands it (for the spacing solver)
 ```
 
+## Chaining moves smoothly (`lib.Seq`)
+Use `Seq` to string moves together. It blends the way games do (root motion):
+- each move plays in place, and the fighter is carried along by the blended travel of whatever is playing, so a stepping punch moves them forward for good instead of sliding back when it blends out;
+- blends are smoothstep cross-fades, with a seamless fight stance (`mc_guard_box_loop`) looping underneath;
+- `H.drive` then pins planted feet through every blend (see Feet below).
+
+```python
+s = M.Seq(A, H.src)                                  # base stance: mc_guard_box_loop (or base="mc_guard_karate_loop")
+t = s.play("mc_lunge_punch@anime", 30)               # returns the frame the move ends
+t = s.play("mc_roundhouse_r@anime", t - 3)           # start the next one ~3 frames early: smoother
+hit = s.contact()                                    # contact frame of the last move played
+H.drive(s.layers, s.path(lambda t: (x0, 0, 0, yaw)), END)
+```
+`combo.py MODEL.fbx OUT` renders a 10-move combo this way (add `old DATA_DIR` for the old blending, to compare).
+
+**Mirrored moves.** Every move also exists done with the other side: `mc_lunge_punch_mirror`, `mc_roundhouse_r_mirror@anime` ... (built on demand: `M.get(A, key)`). `Seq.play` picks the move or its mirror, whichever starts in the stance the fighter is already in (`mirror="auto"`, the default; `mirror=False` plays exactly the key you gave). This is what stops the feet swapping places between moves. `M.stance(name)` gives where the feet are.
+
+## Feet (`feet.py`)
+Raw mocap feet curl their toes up, roll the ankles and hover. Every move is cleaned when it is built, and every fight again when it is baked (`H.drive`; `VS_FEET=0` turns that off):
+- a foot is planted while its ankle is low and slow and the body is upright; planted feet are pinned in place, soles flat, with soft two-bone leg IK (no knee pops) bending the leg to fit;
+- if the leg can't reach (a lunge), the foot rises onto its ball instead of hovering;
+- a foot that would slide along the floor from one planted spot to the next (two moves with different stances) takes a quick little step instead (lift, arc, plant); the two feet never step at the same time;
+- on the character, after the retarget, leg IK puts each ankle where the mannequin's is (scaled by hip height), so a model with different leg proportions doesn't slide either;
+- toes keep their rest bend and lie flat when the ball of the foot touches the floor;
+- in the air, ankles and toes stay within natural limits and are smoothed (mocap feet are unreliable upside down);
+- `mocap.py` also removes one- and two-frame glitches (bones flipping 180 degrees and back).
+
 ## Where they come from
 - **`mc_*`: real motion capture.**
   - Source: the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), in B. Hahne's BVH conversion. The data is free for research and commercial use.
@@ -34,7 +61,9 @@ M.info("mc_roundhouse_r")["bone"]            # "ball_r": the part that lands it 
 | `mocap.py build catalog.py CMU_DIR [names]` | Builds the moves in the catalog into `data/`. |
 | `keyed.py [names]` | Builds the hand-keyed moves. |
 | `preview.py OUT [anime] names` | 12-frame contact sheets on the grey mannequin. Set `VIEW=front` for hand signs. |
-| `reel.py MODEL.fbx OUT` | A labelled showreel of the moves on a character (Workbench, fast). |
+| `reel.py MODEL.fbx OUT` | A labelled showreel of the moves on a character (Workbench, fast). `REEL=all` does every move and cuts one clip per move. |
+| `combo.py MODEL.fbx OUT [old DATA]` | A 10-move combo chained with `Seq`, on a floor grid (sliding feet show). |
+| `feet.py` | The foot clean-up (used by `mocap.py`, `keyed.py` and `H.drive`). |
 | `readme.py` | Rewrites the table below. |
 
 Getting the CMU BVH files (about 1 GB in total; the catalog needs about 150 MB):
@@ -80,7 +109,9 @@ Frames are at 30 fps, real time. Contact is the frame the hit lands, or the mome
 | `mc_getup_face` | getup | 206 |  |  | gets up from lying face down | CMU 140_01 |
 | `mc_getup_side` | getup | 252 |  |  | gets up from lying on the side | CMU 140_03 |
 | `mc_guard_box` | stance, loop | 52 |  |  | boxing guard, bouncing on the feet (between punches) | CMU 14_01 |
+| `mc_guard_box_loop` | stance, loop | 46 |  |  | boxing guard, light bounce, seamless loop: the default fight stance (lib.Seq) | CMU 14_01 |
 | `mc_guard_karate` | stance | 58 |  |  | karate ready stance | CMU 135_11 |
+| `mc_guard_karate_loop` | stance, loop | 48 |  |  | karate ready stance, seamless loop | CMU 135_11 |
 | `mc_haymaker_r` | punch | 43 | 20 | hand_r | wide right punch with the whole body | CMU 111_19 |
 | `mc_high_kick_r` | kick | 40 | 18 | ball_r | high front kick, right | CMU 144_05 |
 | `mc_jab_l` | punch | 22 | 10 | hand_l | quick left jab | CMU 144_13 |

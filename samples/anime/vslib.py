@@ -145,6 +145,20 @@ class Hero:
         self.rt = mbchar.Retarget(self.src, self.rig, mapping, move=("pelvis",))
         self.bname = names                                # clean mixamo name -> real bone name
         self.track = {}
+        # leg IK on the character (VS_FEET): its ankles go where the mannequin's are, scaled to its size, so a
+        # different leg length / proportion doesn't make planted feet slide
+        self.legs = {}
+        try:
+            bpy.context.view_layer.update()
+            sw, mw = self.src.matrix_world, self.rig.matrix_world
+            s_hip = (sw @ self.src.data.bones["pelvis"].head_local).z - sw.translation.z
+            m_hip = (mw @ self.bone("Hips").head).z
+            self.kw = m_hip / s_hip
+            for sd, nm in (("l", "Left"), ("r", "Right")):
+                self.legs[sd] = (self.bname["mixamorig:" + nm + "UpLeg"], self.bname["mixamorig:" + nm + "Leg"],
+                                 self.bname["mixamorig:" + nm + "Foot"], (mw @ self.bone(nm + "Foot").head).z)
+        except KeyError:
+            self.legs = {}
 
     def bone(self, clean):
         return self.rig.pose.bones[self.bname["mixamorig:" + clean]]
@@ -172,6 +186,41 @@ class Hero:
             for pb in rig.pose.bones:
                 pb.keyframe_insert("location", frame=t); pb.keyframe_insert("rotation_quaternion", frame=t)
 
+    def _leg_ik(self):
+        """after the retarget: two-bone IK so each ankle sits where the mannequin's is (scaled by hip height),
+        the foot keeping its orientation. Soft near full stretch, the knee keeping its direction."""
+        rig, src = self.rig, self.src
+        sw, mw = src.matrix_world, rig.matrix_world; mwi = mw.inverted()
+        O = sw.translation
+        for sd, (th, ca, fo, ank0) in self.legs.items():
+            A = sw @ src.pose.bones["foot_" + sd].head
+            tw = O + (A - O) * self.kw; tw.z = O.z + ank0 + self.kw * (A.z - O.z - 0.104)
+            T = mwi @ tw
+            pt, pc, pf = rig.pose.bones[th], rig.pose.bones[ca], rig.pose.bones[fo]
+            hip, knee, ank = pt.matrix.translation, pc.matrix.translation, pf.matrix.translation
+            L1, L2 = (knee - hip).length, (ank - knee).length
+            if L1 < 1e-6 or L2 < 1e-6: continue
+            d = T - hip; dirv = d.normalized(); reach = L1 + L2; da = reach * 0.96
+            dist = max(d.length, abs(L1 - L2) + 1e-4)
+            if dist > da: dist = min(da + reach * 0.04 * (1 - math.exp(-(dist - da) / (reach * 0.04))), reach * 0.9995)
+            along = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist); h = math.sqrt(max(L1 * L1 - along * along, 0))
+            pole = knee - hip; pole = pole - dirv * pole.dot(dirv)
+            if pole.length < 1e-4 * reach:
+                f = mwi.to_3x3() @ (sw.to_3x3() @ Vector((0, -1, 0))); pole = f - dirv * f.dot(dirv)
+            pole.normalize()
+            knee2 = hip + dirv * along + pole * h; ank2 = hip + dirv * dist
+            footM = pf.matrix.to_3x3().normalized()
+            q1 = (knee - hip).rotation_difference(knee2 - hip)
+            thM = q1.to_matrix() @ pt.matrix.to_3x3().normalized()
+            q2 = (q1 @ (ank - knee)).rotation_difference(ank2 - knee2)
+            caM = q2.to_matrix() @ q1.to_matrix() @ pc.matrix.to_3x3().normalized()
+            def local(pb, M3, parentM3):
+                rel = (pb.parent.bone.matrix_local.inverted() @ pb.bone.matrix_local).to_3x3()
+                return ((parentM3 @ rel).inverted() @ M3).to_quaternion()
+            pt.rotation_quaternion = local(pt, thM, pt.parent.matrix.to_3x3().normalized())
+            pc.rotation_quaternion = local(pc, caM, thM)
+            pf.rotation_quaternion = local(pf, footM, caM)
+
     def drive(self, layers, path, end, track=()):
         """track: clean bone names ('LeftHand', 'Head', ...) whose world head is recorded per frame."""
         if os.environ.get("VS_FEET", "1") != "0": self._bake_feet(layers, path, end)
@@ -185,6 +234,8 @@ class Hero:
             S.frame_set(t)
             rig.matrix_world = self.src.matrix_world.normalized() @ self.base
             bpy.context.view_layer.update(); self.rt.apply()
+            if self.legs and os.environ.get("VS_FEET", "1") != "0":
+                bpy.context.view_layer.update(); self._leg_ik()
             rig.keyframe_insert("location", frame=t); rig.keyframe_insert("rotation_quaternion", frame=t)
             rig.keyframe_insert("scale", frame=t)
             for pb in rig.pose.bones:

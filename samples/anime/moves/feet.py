@@ -15,6 +15,8 @@ Used by mocap.py when a move is built, and by vslib.Hero.drive on every baked fi
 import math
 from mathutils import Matrix, Vector, Quaternion
 
+import os
+_DEBUG = os.environ.get("FEET_DEBUG")
 ANKLE_H = 0.104                                  # rest ankle height, sole flat (m, mannequin space)
 SIDES = ("l", "r")
 
@@ -105,20 +107,20 @@ def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scal
     for s in SIDES:
         fk = f"foot_{s}"
         wpos = [W[t] @ P[t][fk].translation for t in range(n)]
-        flags = []
+        flags, low = [], []
         for t in range(n):
             a = P[t][fk].translation
             up = P[t]["pelvis"].translation.z > 0.55
             t0, t1 = max(t - 1, 0), min(t + 1, n - 1)
             v = (wpos[t1] - wpos[t0]).xy.length / max(t1 - t0, 1) / scale
-            flags.append(up and a.z < 0.165 and v < vmax)
-        segs = _segments(flags)
+            flags.append(up and a.z < 0.165 and v < vmax); low.append(up and a.z < 0.2)
+        segs = _segments(flags, 2)
         w = [0.0] * n
         for a, b in segs:
             for t in range(a, b + 1):
                 e = min(t - a + 1 if a > 0 else ramp + 1, b - t + 1 if b < n - 1 else ramp + 1, ramp + 1) / (ramp + 1)
                 w[t] = max(w[t], e * e * (3 - 2 * e))
-        weights[s] = (w, segs, wpos)
+        weights[s] = (w, segs, wpos, low)
 
     # 2. optional relift (raw mocap): planted ankles should sit at ANKLE_H
     if relift:
@@ -134,7 +136,7 @@ def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scal
     # 3. calibration (orientation error of planted mocap feet, in the foot's own frame)
     calib = {}
     for s in SIDES:
-        w, segs, _ = weights[s]
+        w, segs, _, _ = weights[s]
         if not calibrate: calib[s] = Quaternion(); continue
         acc, cnt = Vector((0, 0, 0, 0)), 0
         for t in range(n):
@@ -146,15 +148,45 @@ def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scal
                 acc += Vector(d); cnt += 1
         calib[s] = Quaternion(acc.normalized()) if cnt else Quaternion()
 
-    # 4. per frame: targets, IK, foot and toe rotations
+    # 4. pins, and steps: a foot that would slide along the floor from one pin to the next takes a quick step instead
+    locks, steps, windows = {}, {}, {}
     for s in SIDES:
-        w, segs, wpos = weights[s]
+        w, segs, wpos, low = weights[s]
         lock = [None] * n
         for a, b in segs:                                          # pin each planted stretch at its calmest frame
             mid = min(range(a, b + 1), key=lambda t: (wpos[min(t + 1, n - 1)] - wpos[max(t - 1, 0)]).length)
             drift = max((wpos[t] - wpos[mid]).xy.length for t in range(a, b + 1)) / scale
             if drift > max_drift: continue                         # the body glides (moved by a path): flatten only
             for t in range(a, b + 1): lock[t] = wpos[mid]
+        step = [None] * n; win = []
+        runs = [(a, b) for a, b in segs if lock[a] is not None]
+        for (a1, b1), (a2, b2) in zip(runs, runs[1:]):
+            gap = range(b1 + 1, a2)
+            if len(gap) > 15 or not all(low[t] for t in gap): continue          # a real lifted step: keep it
+            dist = (lock[a2] - lock[b1]).xy.length / scale
+            if dist < 0.04: continue
+            s0, s1 = b1, a2
+            need = STEP_MIN - (s1 - s0)
+            if need > 0: s0 = max(a1, s0 - (need + 1) // 2); s1 = min(b2, s1 + need - (b1 - s0))
+            for os_, oe in windows.get("l", []) if s == "r" else []:  # don't step with both feet at once
+                if s0 < oe and os_ < s1:
+                    ns0 = max(s0, (os_ + oe) // 2); ns1 = max(s1, ns0 + STEP_MIN)
+                    if ns1 <= b2: s0, s1 = ns0, ns1
+            if s1 - s0 < 3: continue
+            hgt = min(0.09, 0.035 + 0.12 * dist)
+            for t in range(s0, s1 + 1): step[t] = ((t - s0) / (s1 - s0), lock[b1], lock[a2], hgt)
+            for t in range(max(a1, s0 - ramp - 1), min(b2, s1 + ramp + 1) + 1): w[t] = 1.0   # fully pinned around it
+            win.append((s0, s1))
+        locks[s], steps[s], windows[s] = lock, step, win
+        if _DEBUG:
+            print("FEET", s, "runs", [(a, b, lock[a] is not None) for a, b in segs][:40])
+            print("FEET", s, "low", "".join("L" if x else "." for x in low)[:480])
+            print("FEET", s, "steps", win)
+
+    # 5. per frame: targets, IK, foot and toe rotations
+    for s in SIDES:
+        w, segs, wpos, _ = weights[s]
+        lock, step = locks[s], steps[s]
         L1, L2 = R.len[s]
         th, ca, fo, ba = (f"{p}_{s}" for p in ("thigh", "calf", "foot", "ball"))
         for t in range(n):
@@ -164,7 +196,11 @@ def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scal
             wt = w[t]
             foot_M = M_foot if wt <= 0 else Quaternion.slerp(M_foot.to_quaternion(), F.to_quaternion(), wt).to_matrix() if wt < 1 else F
             ank = Pt[fo].translation.copy()
-            if wt > 0:
+            if step[t] is not None:
+                u, A_, B_, hgt = step[t]; e = u * u * (3 - 2 * u)
+                ank = Winv[t] @ A_.lerp(B_, e); ank.z = ANKLE_H + hgt * math.sin(math.pi * u)
+                foot_M = F
+            elif wt > 0:
                 tgt = (Winv[t] @ lock[t]) if lock[t] is not None else ank.copy()
                 tgt.z = ANKLE_H
                 ank = ank.lerp(tgt, wt)
@@ -207,7 +243,7 @@ def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scal
             if Pt["pelvis"].translation.z < 0.55: g = 0.0            # (not while rolling / upside down)
             ballM = restB if g <= 0 else Quaternion.slerp(restB.to_quaternion(), flatB.to_quaternion(), g).to_matrix()
             fr["rots"][ba] = _local(R, posed, ba, ballM)
-    # 5. ankle and toe limits, and smoothing in the air (mocap feet are unreliable when the body is upside down)
+    # 6. ankle and toe limits, and smoothing in the air (mocap feet are unreliable when the body is upside down)
     for s in SIDES:
         w = weights[s][0]
         for b, lim in ((f"foot_{s}", ANKLE_LIM), (f"ball_{s}", TOE_LIM)):
@@ -228,6 +264,7 @@ def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scal
 
 
 ANKLE_LIM, TOE_LIM = 65.0, 45.0
+STEP_MIN = 6                                     # frames a synthesized step takes, at least
 
 
 def _deg(a, b):
