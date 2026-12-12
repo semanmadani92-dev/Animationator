@@ -366,6 +366,16 @@ def render(mode, out, prefix, end, args, bloom=0.9, samples=16, shots=None):
     ng.links.new(rl.outputs["Image"], gl.inputs["Image"]); ng.links.new(gl.outputs["Image"], go.inputs[0])
     S.compositing_node_group = ng; S.render.compositor_device = "CPU"
     S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.use_denoising = True
+    if os.environ.get("VS_GPU") == "1":                 # a GPU machine (e.g. a Colab T4): OptiX, else CUDA
+        pr = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("OPTIX", "CUDA"):
+            try: pr.compute_device_type = kind
+            except TypeError: continue
+            pr.get_devices()
+            gpus = [d for d in pr.devices if d.type == kind]
+            if gpus:
+                for d in pr.devices: d.use = d.type == kind
+                S.cycles.device = "GPU"; print("GPU render:", kind, [d.name for d in gpus]); break
     S.render.use_persistent_data = os.environ.get("VS_PERSIST", "1") != "0"        # keep the scene loaded between frames
     S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"
     S.cycles.volume_step_rate = VOLUME_STEP
