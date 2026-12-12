@@ -65,6 +65,7 @@ Add `@anime` for anime timing (a snappy strike with a held impact). `moves/lib.p
 | Motion preview | 0.8 s | preview only |
 
 ## Helper machines (split the final render)
+**Default for every final render (the user's choice):** split it across 4–5 helper sessions on the Haiku model, not one local render.
 The environment's setup script installs Blender and the models. The environment saves that setup, so a new helper is ready in about 30 s.
 1. **Build once, here:** `~/blendervenv/bin/python helpers.py prep SCRIPT ~/jjk_models JOB`.
    - Builds the scene (models, spacing, baking: about 6–7 min) and saves it as one file, about 40 MB, with textures packed in.
