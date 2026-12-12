@@ -86,9 +86,10 @@ def _segments(flags, min_len=3):
     return segs
 
 
-def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scale=1.0, max_drift=0.12):
+def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scale=1.0, max_drift=0.12, cuts=()):
     """frames: list of {"rots": {bone: Quaternion local}, "locs": {bone: Vector local}} (pelvis / root locations).
     W: per-frame object world matrix (None = identity). scale: world metres per mannequin metre.
+    cuts: frames where a new shot starts (hard cut): nothing is pinned or stepped across them.
     Changes frames in place (thigh/calf/foot/ball rotations, and the pelvis height if relift). Returns contact weights."""
     n = len(frames)
     if n == 0: return {}
@@ -113,7 +114,8 @@ def solve(R, frames, W=None, calibrate=False, relift=False, fps=30, ramp=3, scal
             up = P[t]["pelvis"].translation.z > 0.55
             t0, t1 = max(t - 1, 0), min(t + 1, n - 1)
             v = (wpos[t1] - wpos[t0]).xy.length / max(t1 - t0, 1) / scale
-            flags.append(up and a.z < 0.165 and v < vmax); low.append(up and a.z < 0.2)
+            if t in cuts or t + 1 in cuts: v = 0.0                    # (speed across a cut means nothing)
+            flags.append(up and a.z < 0.165 and v < vmax and t not in cuts); low.append(up and a.z < 0.2 and t not in cuts)
         segs = _segments(flags, 2)
         w = [0.0] * n
         for a, b in segs:

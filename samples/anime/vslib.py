@@ -163,7 +163,7 @@ class Hero:
     def bone(self, clean):
         return self.rig.pose.bones[self.bname["mixamorig:" + clean]]
 
-    def _bake_feet(self, layers, path, end):
+    def _bake_feet(self, layers, path, end, cuts=()):
         """L.bake, plus moves/feet.py over the whole timeline in world space: planted feet stay pinned through
         blends from one clip to the next, soles flat, toes on the floor."""
         sys.path.insert(0, os.path.join(HERE, "moves"))
@@ -174,7 +174,7 @@ class Hero:
         W = []
         for t in range(end + 1):
             x, y, z, yaw = path(t); W.append(Matrix.Translation((x, y, z)) @ Matrix.Rotation(yaw, 4, "Z"))
-        feet.solve(feet.Rest(self.src), frames, W)
+        feet.solve(feet.Rest(self.src), frames, W, cuts=set(cuts))
         rig = self.src
         rig.animation_data_create(); rig.animation_data.action = bpy.data.actions.new(rig.name + "_baked")
         for t, (p, fr) in enumerate(zip(poses, frames)):
@@ -221,9 +221,10 @@ class Hero:
             pc.rotation_quaternion = local(pc, caM, thM)
             pf.rotation_quaternion = local(pf, footM, caM)
 
-    def drive(self, layers, path, end, track=()):
-        """track: clean bone names ('LeftHand', 'Head', ...) whose world head is recorded per frame."""
-        if os.environ.get("VS_FEET", "1") != "0": self._bake_feet(layers, path, end)
+    def drive(self, layers, path, end, track=(), cuts=()):
+        """track: clean bone names ('LeftHand', 'Head', ...) whose world head is recorded per frame.
+        cuts: frames where the pose jumps on purpose (hard cuts): the feet pass doesn't pin or step across them."""
+        if os.environ.get("VS_FEET", "1") != "0": self._bake_feet(layers, path, end, cuts)
         else: L.bake(self.src, layers, 0, end)
         bake_path(self.src, path, end)
         rig = self.rig

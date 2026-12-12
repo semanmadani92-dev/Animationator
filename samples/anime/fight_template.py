@@ -35,12 +35,16 @@ BLUE = (0.35, 0.65, 1.0)
 # reaction clip of the one hit, push back (m) after the hit. "a+b" = a sweep (a claw, a slash) with either bone.
 # "HAND" = an energy attack from the hero's hand
 # (it charges in the hand for CHARGE frames and flies FLY frames). Only the last beat may knock anyone down.
+# Hero clips can be library moves (moves/README.md): give None as the impact frame and it is read from the move.
+# The hero's library moves are chained with moves.lib.Seq: fight stance underneath, no sliding back, mirrored
+# automatically when the other hand/foot continues the stance better (the striking bone follows). To force a hand, name
+# the version you want ("mc_straight_r_mirror@anime" is the left-hand one) and pass mirror=False in SEQ.play below.
 BEATS = [
-    ("jab",   72,  "H", "Punch_Jab",          5,  1.0, "LeftHand",  "Head",     "Hit_Head",      0.05),
-    ("cross", 90,  "H", "Punch_Cross",        7,  1.0, "RightHand", "spine_03", "Hit_Chest",     0.18),
-    ("claw",  132, "M", "Zombie_Scratch",     14, 1.0, "hand_l+hand_r", "Spine2", "Hit_Chest",   0.15),
-    ("hook",  172, "H", "Punch_Cross",        7,  0.8, "RightHand", "Head",     "Hit_Head",      0.35),
-    ("blast", 236, "H", "Spell_Simple_Shoot", 3,  1.0, "HAND",      "spine_03", "Hit_Knockback", 1.4),
+    ("jab",   72,  "H", "mc_jab_l@anime",      None, 1.0, "LeftHand",  "Head",     "Hit_Head",      0.05),
+    ("cross", 90,  "H", "mc_straight_r@anime", None, 1.0, "RightHand", "spine_03", "Hit_Chest",     0.18),
+    ("claw",  132, "M", "Zombie_Scratch",      14,   1.0, "hand_l+hand_r", "Spine2", "hk_react_gut", 0.15),
+    ("hook",  172, "H", "mc_haymaker_r@anime", None, 1.0, "RightHand", "Head",     "Hit_Head",      0.35),
+    ("blast", 236, "H", "Spell_Simple_Shoot",  3,    1.0, "HAND",      "spine_03", "Hit_Knockback", 1.4),
 ]
 CHARGE, FLY = 30, 4
 START_X = 3.2                            # where the opponent walks in from
@@ -58,8 +62,12 @@ SHAKES = ((72, 0.012, 3), (90, 0.018, 3), (132, 0.02, 4), (172, 0.03, 4), (236, 
 # ================================================================
 
 S.render.fps = 30; S.frame_start, S.frame_end = 0, END
+import lib as M                          # the move library (vslib.clips() put moves/ on the path)
+def _lib(key): return os.path.exists(os.path.join(M.DATA, key.partition("@")[0].replace(M.MIRROR, "") + ".json"))
 B = {b[0]: dict(zip(("name", "hit", "who", "clip", "peak", "speed", "bone", "target", "react", "push"), b)) for b in BEATS}
-for b in B.values(): b["start"] = b["hit"] - round(b["peak"] / b["speed"])
+for b in B.values():
+    if b["peak"] is None: nm, _, st = b["clip"].partition("@"); b["peak"] = M.contact(nm, st or None)
+    b["start"] = b["hit"] - round(b["peak"] / b["speed"])
 FIN = BEATS[-1][0]
 strip_s, bg = K.hall(key=0.9)
 
@@ -67,21 +75,31 @@ strip_s, bg = K.hall(key=0.9)
 H = K.Hero(os.path.join(MODELS, "yuji", "yuji.fbx"), 1.78, "Hero")
 TRACK = ["RightHand", "LeftHand", "Hips", "Head", "Spine2", "LeftFoot", "RightFoot", "LeftArm", "RightArm"]
 if "mixamorig:LeftHandMiddle2" in H.bname: TRACK.append("LeftHandMiddle2")
-HB = [(L.clip(A["Idle_Loop"], 0, loop=True), lambda t: 1)]
-for b in B.values():
+SEQ = M.Seq(A, H.src)                    # fight stance loop underneath; library moves chain with root motion
+HB = SEQ.layers
+SWAP = lambda n: n.replace("Left", "@").replace("Right", "Left").replace("@", "Right")
+for b in sorted(B.values(), key=lambda b: b["hit"]):
     if b["who"] == "H":
         a0, h = b["start"], b["hit"]
         if b["bone"] == "HAND":                  # raise the hand, hold the charge, release
             HB += [(L.clip(A["Spell_Simple_Enter"], h - CHARGE - 12), lambda t, h=h: env(t, h - CHARGE - 13, h - CHARGE - 10, h - CHARGE, h - CHARGE + 2)),
                    (L.clip(A["Spell_Simple_Idle_Loop"], h - CHARGE, loop=True), lambda t, h=h: env(t, h - CHARGE, h - CHARGE + 2, h - FLY - 4, h - FLY - 2)),
                    (L.clip(A[b["clip"]], h - FLY - b["peak"]), lambda t, h=h: env(t, h - FLY - 4, h - FLY - 2, h + 12, h + 24))]
+        elif _lib(b["clip"]):                    # a library move: chained (and mirrored if that fits the stance)
+            SEQ.play(b["clip"], a0, speed=b["speed"], blend_out=10)
+            used = SEQ.items[-1]["key"]
+            if used != b["clip"]:
+                b["clip"] = used; b["bone"] = "+".join(SWAP(x) for x in b["bone"].split("+"))
         else:
             HB.append((L.clip(A[b["clip"]], a0, speed=b["speed"]), lambda t, a0=a0, h=h: env(t, a0 - 2, a0 + 1, h + 8, h + 16)))
     else:                                        # the hero is hit
-        h = b["hit"]; HB.append((L.clip(A[b["react"]], h), lambda t, h=h: env(t, h - 1, h + 1, h + 8, h + 16)))
+        h = b["hit"]
+        if _lib(b["react"]): SEQ.play(b["react"], h, blend_in=2, blend_out=10)
+        else: HB.append((L.clip(A[b["react"]], h), lambda t, h=h: env(t, h - 1, h + 1, h + 8, h + 16)))
+print("hero moves:", ", ".join(it["key"] for it in SEQ.items))
 H_PUSH = [(b["hit"], b["push"]) for b in B.values() if b["who"] == "M"]
 hx = lambda t: -sum(p * sm((t - h) / 8) for h, p in H_PUSH)
-H.drive(HB, lambda t: (hx(t), 0, 0, FACE_R), END, track=TRACK)
+H.drive(HB, SEQ.path(lambda t: (hx(t), 0, 0, FACE_R)), END, track=TRACK)
 HT_ = H.track
 _hand = HT_.get("LeftHandMiddle2", HT_["LeftHand"])
 HAND = {t: _hand[t] + AXIS * (0.1 if "LeftHandMiddle2" in HT_ else 0.18) for t in range(END + 1)}

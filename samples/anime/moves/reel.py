@@ -63,7 +63,7 @@ for m in bpy.data.materials:                                 # drop links to tex
 layers = [(L.clip(A["Idle_Loop"], 0, loop=True), lambda t: 1)]
 for s0, n, key, speed, _ in segs:
     layers.append((L.clip(A[key], s0, speed=speed), lambda t, s0=s0, n=n: 1.0 if s0 <= t < s0 + n else 0.0))
-H.drive(layers, lambda t: (0, 0, 0, 0), END, track=("Hips",))
+H.drive(layers, lambda t: (0, 0, 0, 0), END, track=("Hips",), cuts=[s0 for s0, *_ in segs])
 
 bpy.ops.mesh.primitive_plane_add(size=30)
 S.render.engine = "BLENDER_WORKBENCH"; sh = S.display.shading
