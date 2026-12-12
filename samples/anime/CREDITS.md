@@ -16,10 +16,11 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - **SCP-939** (SCP Wiki): https://scp-wiki.wikidot.com/scp-939. The hound model in `gojo_vs_939.py` is original (built procedurally in the D-class kit, `scp939export/`).
 - **SCP-035** (SCP Wiki): https://scp-wiki.wikidot.com/scp-035. The mask and the host in `sukuna_vs_035.py` are original (the mask is built procedurally; the host is the CC0 Quaternius mannequin).
 - **SCP-076** by Kain Pathos Crow, rewritten by DrClef: https://scp-wiki.wikidot.com/scp-076. Able in `megumi_vs_076.py` is the CC0 Quaternius mannequin with procedural blades; the stone cube is procedural; the Divine Dogs reuse the original 939 rig, recoloured.
+- **SCP-1471 (MalO)** by LurkD: https://scp-wiki.wikidot.com/scp-1471. MalO in `yuji_vs_1471.py` is the CC0 Quaternius mannequin with a procedural dog skull and fur tufts; the phone is procedural. The original SCP image is not used.
 
 ## Sound
 - Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py, *_939_sfx.py and *_035_sfx.py mixes and beat_sfx.py).
-- The 939's mimic whispers, SCP-035's voice, and Able's and Megumi's lines in Megumi vs SCP-076 are designed voices (Qwen3-TTS VoiceDesign), not anyone's real voice (Megumi's is not his actor's).
+- The 939's mimic whispers, SCP-035's voice, and Able's and Megumi's lines in Megumi vs SCP-076, and Yuji's lines in Yuji vs SCP-1471 are designed voices (Qwen3-TTS VoiceDesign), not anyone's real voice (Megumi's and Yuji's are not their actors').
 
 ## Animation
 - CC0 mannequin clips from Quaternius (Universal Animation Library), in `toolkit/3d-pack/animation/`.

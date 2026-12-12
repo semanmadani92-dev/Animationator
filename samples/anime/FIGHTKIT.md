@@ -41,6 +41,12 @@ Add `@anime` for anime timing (a snappy strike with a held impact). `moves/lib.p
   - A shot that barely moves gets a slow push-in.
   - A camera inside a body gets pushed out.
   - When a face would leave the frame, the camera backs off. It eases within the shot and never jumps across a cut.
+- **Opponents use the kit too** (first in `yuji_vs_1471.py`):
+  - `vslib.bake_feet(rig, layers, path, end, active=...)` runs the feet pass on any rig, not only the hero, so the monster's feet stay planted.
+  - The striking limb is found at the hit frame (the one furthest out along the fight axis), so combos and mirrored moves aim with the right hand or foot.
+  - Monster clips: the strike frame is the peak hand speed, and walk speed is measured from the clip, so nothing slides.
+  - Wide strikes (kicks, hooks): the opponent side-steps (`YOFF`) into the line of the swing, then spacing is solved again.
+  - Monster hit reactions come from the move library (`hk_react_*`, `hk_stagger`), blended in and out.
 - **Checks** (`fk.*`): hits, the energy attack leaving the hand, teleports, feet, bodies overlapping or crossing, framing, the camera inside a body or under the floor, and 20 still frames.
 - **Rendering** (`vslib.render(..., shots=[first frames])`):
   - 4 samples, with the scene kept loaded between frames. That's 15% faster than 6 samples and looks the same (SSIM 0.99).

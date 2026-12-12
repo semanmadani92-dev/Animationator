@@ -49,6 +49,34 @@ def clips():
     return ACT
 
 
+def bake_feet(rig, layers, path, end, cuts=(), active=None):
+    """L.bake on a UAL mannequin rig, plus moves/feet.py over the whole timeline in world space: planted feet stay
+    pinned through blends from one clip to the next, soles flat, toes on the floor. path(t) -> (x, y, z, yaw) is
+    where the rig stands (its uniform scale doesn't matter). active(t) False: frames the feet pass leaves alone
+    (a knockdown, a teleport): they count as cuts."""
+    sys.path.insert(0, os.path.join(HERE, "moves"))
+    import feet
+    poses = [L.pose_at(layers, t) for t in range(end + 1)]
+    frames = [{"rots": {b: v[1].copy() for b, v in p.items()},
+               "locs": {b: p[b][0].copy() for b in ("root", "pelvis") if b in p}} for p in poses]
+    W = []
+    for t in range(end + 1):
+        x, y, z, yaw = path(t); s = rig.scale[0] or 1.0
+        W.append(Matrix.Translation((x / s, y / s, z / s)) @ Matrix.Rotation(yaw, 4, "Z"))
+    cuts = set(cuts)
+    if active: cuts |= {t for t in range(end + 1) if not active(t)}
+    feet.solve(feet.Rest(rig), frames, W, cuts=cuts)
+    rig.animation_data_create(); rig.animation_data.action = bpy.data.actions.new(rig.name + "_baked")
+    for t, (p, fr) in enumerate(zip(poses, frames)):
+        for b, (l, q, s) in p.items():
+            pb = rig.pose.bones.get(b)
+            if pb: pb.location, pb.rotation_quaternion, pb.scale = l, fr["rots"].get(b, q), s
+        for b, q in fr["rots"].items():
+            if b not in p and b in rig.pose.bones: rig.pose.bones[b].rotation_quaternion = q
+        for pb in rig.pose.bones:
+            pb.keyframe_insert("location", frame=t); pb.keyframe_insert("rotation_quaternion", frame=t)
+
+
 def mannequin(name, mat=None):
     rig, _ = imp(PACK + "UAL1_unreal_rig_45anims.glb", keep_mesh=True)
     rig.name = name
@@ -164,27 +192,7 @@ class Hero:
         return self.rig.pose.bones[self.bname["mixamorig:" + clean]]
 
     def _bake_feet(self, layers, path, end, cuts=()):
-        """L.bake, plus moves/feet.py over the whole timeline in world space: planted feet stay pinned through
-        blends from one clip to the next, soles flat, toes on the floor."""
-        sys.path.insert(0, os.path.join(HERE, "moves"))
-        import feet
-        poses = [L.pose_at(layers, t) for t in range(end + 1)]
-        frames = [{"rots": {b: v[1].copy() for b, v in p.items()},
-                   "locs": {b: p[b][0].copy() for b in ("root", "pelvis") if b in p}} for p in poses]
-        W = []
-        for t in range(end + 1):
-            x, y, z, yaw = path(t); W.append(Matrix.Translation((x, y, z)) @ Matrix.Rotation(yaw, 4, "Z"))
-        feet.solve(feet.Rest(self.src), frames, W, cuts=set(cuts))
-        rig = self.src
-        rig.animation_data_create(); rig.animation_data.action = bpy.data.actions.new(rig.name + "_baked")
-        for t, (p, fr) in enumerate(zip(poses, frames)):
-            for b, (l, q, s) in p.items():
-                pb = rig.pose.bones.get(b)
-                if pb: pb.location, pb.rotation_quaternion, pb.scale = l, fr["rots"].get(b, q), s
-            for b, q in fr["rots"].items():
-                if b not in p and b in rig.pose.bones: rig.pose.bones[b].rotation_quaternion = q
-            for pb in rig.pose.bones:
-                pb.keyframe_insert("location", frame=t); pb.keyframe_insert("rotation_quaternion", frame=t)
+        bake_feet(self.src, layers, path, end, cuts)
 
     def _leg_ik(self):
         """after the retarget: two-bone IK so each ankle sits where the mannequin's is (scaled by hip height),
