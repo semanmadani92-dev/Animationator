@@ -1,0 +1,57 @@
+---
+name: pair
+description: Make a "pair" for this project: one SCP D-class episode (three.js, narrated by D-4172) plus one anime character vs that SCP fight (Blender, over 30 s, glitch-checked). Use it when the user says "make a pair", "another pair", or asks for an SCP episode plus a fight. It holds the order of work and the user's standing rules, so nothing is re-derived after a context summary.
+---
+
+# Make a pair
+
+## 0. Standing rules (the user's: always apply them)
+- **Answers:** short and skimmable (the user has ADHD). Send every finished video with SendUserFile.
+- **Branches:**
+  - Episodes: `dclass-episodes` in `/home/user/dclass-wt` (a worktree).
+  - Fights and kit: `anime-vs-scp` in `/home/user/Animationator`.
+  - Commit and push before ending a turn. No PRs unless asked.
+- **Commits:** never commit fan models or anime videos. Episode mp4s may be committed.
+- **Credit the SCP article** (CC BY-SA 3.0, with author and link) in the end card or credit line, and in `samples/anime/CREDITS.md`. Never use the original SCP image.
+- **Voices:** designed or project voices only; never clone a real voice.
+- **Fights:**
+  - Over 30 s, with something happening all the time.
+  - Hit reactions fit the hit: flinch, guard or stagger. Only big hits knock down.
+  - Sounds are not weird or too loud.
+  - The glitch check reports 0 problems.
+- **Final fight renders:** split across 4–5 helper machines on Haiku (see `samples/anime/FIGHTKIT.md`, "Helper machines").
+- **Waits:** background jobs under 2 h; foreground wait loops under 10 min. If the worker restarts, restart renders: they resume.
+
+## 1. Pick the SCP and the fighter
+- **The SCP:** pick one with a clear visual hook and a twist that works on screen (it's only seen in photos, it copies, it can't be looked at...). Check that it's not done yet: `ls /home/user/dclass-wt/last-light/kit3d`.
+- **The fighter:** one with a model in `~/jjk_models` (Yuji, Gojo, Megumi; Sukuna uses Yuji's model) whose powers answer the SCP's twist.
+- Make tasks for both and track them.
+
+## 2. The episode (`/home/user/dclass-wt/last-light/kit3d/<scpNNN>`)
+Follow `HANDOFF.md` there.
+- **Script:** `script.json`, about 8–10 lines and about 40 s, in the hook format. Cold open on the scariest frame. The first line states the danger in 6 words or fewer. The end loops back to the opening.
+- **Voice:** `jobs.json` → `clone_lines.py` (2 takes per line, using the terrified/nervous refs in `../scp173/refs`) → `prep_takes.py` → `build_audio.py` (it picks takes with Whisper and writes `tl.json` and `audio.wav`).
+- **Scene:** start `index.html` from the newest episode. Check stills with `node shoot3d.js <ep> stills:t1,t2,...` and look at every one.
+- **Render and check:**
+  - `node shoot3d.js <ep> <ep>/<ep>_raw.mp4`, then encode with x264 crf 25.
+  - Run the **watch** skill on the mp4 and fix anything wrong (bad framing, a character out of shot, something hidden).
+- **Ship:** add it to the episode list in `HANDOFF.md`. Commit everything except the raw mp4 and `st_*.png`. Push, then send the mp4.
+
+## 3. The fight (`/home/user/Animationator/samples/anime/<hero>_vs_<NNN>.py`)
+Start from the newest fight (`yuji_vs_1471.py`) or `fight_template.py`. Read `FIGHTKIT.md` and `moves/README.md`.
+- **Moves and opponent:**
+  - Hero strikes come from the move library through `M.Seq` (root motion, auto-mirror and blends are automatic).
+  - Give the opponent the feet pass (`K.bake_feet`), measured strike peaks and walk speed, side-steps for wide strikes, and library hit reactions.
+- **Voice lines:** use the **voices** skill (3 short lines).
+- **Glitch check:** `bash make_fight.sh F OUT ~/jjk_models check`. Fix things until it reports 0 problems. Never loosen a check just to pass it.
+- **Preview:** `VO_DIR=... bash make_fight.sh F OUT ~/jjk_models motion`, then run the **watch** skill on the preview.
+  - Things to check: dead stretches with nothing happening, the twist being visible, props readable, the ending landing.
+  - Preview frames are cached: delete the changed frame range before re-running.
+- **Look check:** run the **lookcheck** skill on 3 frames before the final render (colours, materials, effects).
+- **Final:** render on helper machines (`helpers.py prep/split/part/gather`), then `make_fight.sh ... final` to fill held frames, then the `<fight>_finish.sh` cut (captions over 2 lines when long, cold open, credit line).
+- **Check the cut:** run the **watch** skill on the final cut and look at every glitch flag.
+- **Ship:** CREDITS.md entry, notes for anything new in `FIGHTKIT.md`, commit (scripts only), push, send the video.
+
+## 4. Wrap up
+- Use the **thumbnail** skill for both videos.
+- Give a short summary per video: length, what's new, one title idea and a description with credits.
