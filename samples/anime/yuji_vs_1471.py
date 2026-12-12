@@ -50,8 +50,8 @@ BEATS = [
     ("diverge", 616, "H", "mc_lunge_punch@anime",  None, 1.0, "RightHand",     "spine_03", "hk_stagger",      0.5),
     ("bflash",  700, "H", "mc_straight_r@anime",   None, 1.0, "RightHand",     "spine_03",     "Hit_Knockback",   1.5),
 ]
-FLASH = [8, 20, 34, 300, 396, 760, 952, 980]          # the phone's camera flashes (MalO appears / multiplies / leaves / is back)
-APPEAR, COPIES, GONE, BACK = 34, (300, 396), 760, 952
+FLASH = [8, 20, 34, 300, 396, 760, 905, 940]          # the phone's camera flashes (MalO appears / multiplies / leaves / is back)
+APPEAR, COPIES, GONE, BACK = 34, (300, 396), 760, 905
 WAIT = {"jab": 118, "claw2": 410}                # MalO holds its spot until these frames, then walks in
 START_X = 3.3
 END = 990
@@ -204,7 +204,7 @@ for b in sorted(B.values(), key=lambda b: b["hit"]):
 print("hero moves:", ", ".join(f'{it["key"]}@{int(it["t0"])}' for it in SEQ.items))
 H_PUSH = [(b["hit"], b["push"]) for b in B.values() if b["who"] == "M"]
 hx = lambda t: -sum(p * sm((t - h) / 8) for h, p in H_PUSH)
-LOOK = lambda t: 0.4 * math.sin((t - 304) / 52 * 2 * PI) * env(t, 302, 312, 344, 356) + 0.85 * env(t, BACK + 14, BACK + 26, END, END + 1)   # looks at the copies; at the end, back over his shoulder
+LOOK = lambda t: 0.4 * math.sin((t - 304) / 52 * 2 * PI) * env(t, 302, 312, 344, 356) + 0.3 * math.sin((t - 858) / 40 * 2 * PI) * env(t, 856, 864, 890, 898) + 0.85 * env(t, BACK + 14, BACK + 26, END, END + 1)   # looks at the copies; at the end, back over his shoulder
 H.drive(HB, SEQ.path(lambda t: (hx(t), 0, 0, FACE_R + LOOK(t))), END, track=TRACK)
 HT_ = H.track
 LIMBS = ("LeftHand", "RightHand", "LeftFoot", "RightFoot")
@@ -370,7 +370,7 @@ BUZZ = (806, 830, 854)
 for t in range(END + 1):
     f = max([math.exp(-(t - a) / 1.6) for a in FLASH if t >= a] + [0])
     fl.energy = 9000 * f; fl.keyframe_insert("energy", frame=t)
-    glow = 1.2 + 6 * f + 4 * max([env(t, a, a + 1, a + 10, a + 14) for a in BUZZ] + [0])
+    glow = 0.45 + 3 * f + 1.4 * max([env(t, a, a + 1, a + 10, a + 14) for a in BUZZ] + [0])
     scr_s.default_value = glow; scr_s.keyframe_insert("default_value", frame=t)
     body.location = PHONE + Vector((0.004 * math.sin(t * 2.7) * max([env(t, a, a + 1, a + 10, a + 12) for a in BUZZ] + [0]), 0, 0.005)); body.keyframe_insert("location", frame=t)
 K.key_lights(lambda t: 1.0 - 0.35 * env(t, GONE - 4, GONE + 2, END, END + 1), END, strip_s)
@@ -439,7 +439,7 @@ def override(i, t, u, loc, look):
     if kind == "impact": return fk.fit(fk.pool(t, lambda k: mpts(k) + [P_HIT, MX[min(k + 10, END)] * AXIS + Vector((0.9, 0, 0.3))], END), lens, 0.5 - 0.15 * u, 0.15)
     if kind == "down": return fk.fit(fk.pool(t, lambda k: (mpts(k) + [MT["foot_l"][k]]) if VIS(k) else [Vector((MX[GONE - 1], 0, 0.1)), Vector((MX[GONE - 1] + 1.2, 0, 0.5))], END), lens, 0.3 + 0.15 * u, 0.6, dmin=2.2)
     if kind == "phone": return PHONE + Vector((0.22, -0.42, 0.62)) * (1.0 - 0.25 * u), PHONE + Vector((0, 0, 0.01))     # looking down at the screen, pushing in
-    if kind == "final": return fk.fit(fk.pool(t, lambda k: hpts(k) + [SH[k] + Vector((-0.9, 0.1, 0.5)), SH[k] - Vector((0.9, -0.1, 1.5))], END), lens, 0.55 - 0.1 * u, 0.05, dmin=2.0)
+    if kind == "final": return fk.fit(fk.pool(t, lambda k: hpts(k) + mpts(k) + [SH[k] + Vector((-0.9, 0.1, 0.5)), SH[k] - Vector((0.9, -0.1, 1.5))], END), lens, 0.55 - 0.1 * u, 0.05, dmin=2.0)
     return loc, look
 
 
