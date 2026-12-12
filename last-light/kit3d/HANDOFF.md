@@ -4,7 +4,8 @@ Everything for the Last Light 3D episodes is in this folder and `../assets3d`.
 
 ## What's here
 - **Narrator:** D-class prisoner D-4172 tells each SCP story in first person, scared whisper voice.
-- **Episodes:** `scp173`, `scp096`, `scp087`, `scp682` (the lizard), `scp049`, `scp035`, `scp076` (Able: the newest, in the new hook format).
+- **Episodes:** `scp173`, `scp096`, `scp087`, `scp682` (the lizard), `scp049`, `scp035`, `scp076` (Able, in the new hook format), `scp1471` (MalO: the newest; a phone camera renders
+  to a texture and a real mirror reflection are the only things that see the creature, which lives on render layer 1).
   Each has `index.html` (scene), `script.json` (lines), `jobs.json` (voice jobs), `takes/` (every voice take),
   `tl.json` (word timings), `build_audio.py` (mix), `audio.wav` (final mix) and the finished mp4.
 - **Voice references:** `scp173/voice_refs/` (`nervous_*.wav`, `terrified_*.wav`, made with Qwen3-TTS VoiceDesign; not anyone's real voice).
