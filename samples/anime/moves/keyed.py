@@ -94,6 +94,31 @@ class Pose:
 def ease(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
 
 
+# springs per bone: (frequency Hz, damping ratio). Lower frequency = more lag; damping < 1 = a little overshoot.
+SPRINGS = {"spine_01": (5.0, 0.75), "spine_02": (4.5, 0.7), "spine_03": (4.0, 0.7), "neck_01": (3.6, 0.65), "Head": (3.2, 0.6)}
+for _s in "lr":
+    SPRINGS.update({f"clavicle_{_s}": (4.5, 0.7), f"upperarm_{_s}": (4.2, 0.68), f"lowerarm_{_s}": (3.8, 0.62),
+                    f"hand_{_s}": (3.4, 0.58)})
+
+
+def overlap(seq, fps=30):
+    """keyed poses snap from key to key like a puppet; real bodies lag and settle. Each upper-body bone follows its
+    keyed rotation through a damped spring: the arms trail the chest a frame or two and overshoot a touch."""
+    import math as _m
+    dt = 1.0 / fps
+    for b, (hz, zeta) in SPRINGS.items():
+        if b not in seq[0]["rots"]: continue
+        w0 = 2 * _m.pi * hz; f = seq[0]["rots"][b].copy(); v = Vector((0, 0, 0))
+        for fr in seq:
+            q = fr["rots"][b]
+            if f.dot(q) < 0: q = -q
+            e = (f.inverted() @ q).to_axis_angle(); err = e[0] * e[1]
+            v += (err * (w0 * w0) - v * (2 * zeta * w0)) * dt
+            ang = v.length * dt
+            if ang > 1e-9: f = f @ Quaternion(v.normalized(), ang)
+            fr["rots"][b] = f.normalized()
+
+
 def save(name, keys, contact=None, bone=None, tags=(), note="", hold_wobble=0.0):
     """keys: [(frame, Pose)], eased from key to key. hold_wobble: tiny breathing on the spine during holds."""
     n = keys[-1][0] + 1
@@ -114,6 +139,7 @@ def save(name, keys, contact=None, bone=None, tags=(), note="", hold_wobble=0.0)
                 q = q @ Euler((math.radians(hold_wobble * math.sin(t * 0.21)), 0, 0)).to_quaternion()
             rots[b] = q
         seq.append({"rots": rots, "locs": {"pelvis": p0.pl.lerp(p1.pl, u)}})
+    overlap(seq)                                                  # upper body follows through like a real one
     feet.solve(feet.Rest(MC.rig()), seq)                          # feet stay planted while the body moves
     for fr in seq:
         for b in names: out["bones"].setdefault(b, []).append([round(x, 4) for x in fr["rots"][b]])
