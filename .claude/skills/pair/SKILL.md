@@ -11,7 +11,8 @@ description: Make a "pair" for this project: one SCP D-class episode (three.js, 
   - Episodes: `dclass-episodes` in `/home/user/dclass-wt` (a worktree).
   - Fights and kit: `anime-vs-scp` in `/home/user/Animationator`.
   - Commit and push before ending a turn. No PRs unless asked.
-- **Commits:** never commit fan models or anime videos. Episode mp4s may be committed.
+- **Commits:** never commit fan models. Finished videos are committed so Windsor can upload them from a public raw GitHub link (the user approved this): episode mp4s on dclass-episodes, fight final cuts in `samples/anime/videos/` on anime-vs-scp. Never make temporary public links elsewhere.
+- **Posting:** use the Windsor.ai connector (YouTube, channel LastLightSCP, `upload_video` from the raw link). The free plan allows 1 upload a day.
 - **Credit the SCP article** (CC BY-SA 3.0, with author and link) in the end card or credit line, and in `samples/anime/CREDITS.md`. Never use the original SCP image.
 - **Voices:** designed or project voices only; never clone a real voice.
 - **Fights:**
