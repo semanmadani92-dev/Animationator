@@ -89,7 +89,9 @@ FIN = BEATS[-1][0]
 strip_s, bg = K.hall(strip_rgb=(0.25, 0.9, 0.75), key=0.8)
 
 # ---------------------------------------------------------------- MalO: a tall black mannequin, shaggy, a canid skull
-fur = K.pbr("MalOFur", (0.012, 0.012, 0.014), 0.85)
+fur = K.pbr("MalOFur", (0.006, 0.006, 0.007), 1.0)
+_fb = fur.node_tree.nodes["Principled BSDF"].inputs
+_fb["Specular IOR Level"].default_value = 0.08     # matte black fur: the default 4% sheen read as grey under the hall lights
 scp = K.mannequin("MalO", fur)
 scp.scale = (MSCALE,) * 3
 bonem = K.pbr("MalOBone", (0.78, 0.74, 0.64), 0.55)
