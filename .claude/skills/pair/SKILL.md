@@ -23,10 +23,28 @@ description: Make a "pair" for this project: one SCP D-class episode (three.js, 
 - **Final fight renders:** split across 4–5 helper machines on Haiku (see `samples/anime/FIGHTKIT.md`, "Helper machines").
 - **Waits:** background jobs under 2 h; foreground wait loops under 10 min. If the worker restarts, restart renders: they resume.
 
+## What works on the channel (LastLightSCP analytics and comments, Nov 22 - Dec 13 2026)
+Re-check with Windsor (fields video_title, views, engaged_views, average_view_percentage, likes, subscribers_gained; last_30dT) and update this section when the numbers change.
+- **Anime vs SCP fights do best:** 1.2k-1.6k views each, with 49-82% of each video watched. Top: Gojo vs SCP-939 (1.6k views, 82%) and Sukuna vs SCP-999 (79%).
+- **D-class episodes in the hook format also work** (1.2k-1.4k views; SCP-457 had 76% watched, and SCP-939 gained the most subscribers, +6). The early long, explainer-style videos got 25-70 views. Never go back to that style.
+- **Titles that work:**
+  - Fights: "<Hero> vs SCP-XXX: <twist> <emoji> #shorts" or "<Hero> Tried To <verb> SCP-XXX... <result> 💀 #shorts".
+  - Episodes: first person with a threat, e.g. "It Called My Name... In My Voice 😨 | SCP-939 #shorts".
+  - Keep them short, with one emoji and #shorts.
+- **Length:** fights about 30 s (the best one held 30 s of viewing); episodes 35-40 s. Something must happen every second. People leave during slow setup.
+- **Lore accuracy is the main complaint:**
+  - "This is not a scp 096" (on Naruto vs 096).
+  - On Sukuna vs 035: "035 would've manipulated Sukuna into wearing it... it won't just walk forward mindlessly".
+  - So before the script, write down the SCP's 3 defining traits from its article (how it looks, how it attacks or harms, its special rule), and make each one visible on screen. The SCP fights with ITS powers (possession, mimicry, a rule that can't be broken), never as a generic brawler. Harmless or passive SCPs (e.g. SCP-1471, which "has never hurt anyone") don't trade punches: build the fight around their rule, and let the hero lose to it or outsmart it.
+  - Match its look to the article (shape, size, colour).
+- **Viewers ask lore questions** ("Does he double when it gets killed?") and request SCPs. End on a twist or open question so they comment. Requests: make the most-asked ones first and credit the requester.
+- **Viewers want both formats:** "make some videos like this and some like ur old content". Keep alternating episode and fight.
+
 ## 1. Pick the SCP and the fighter
 - **The SCP:** pick one with a clear visual hook and a twist that works on screen (it's only seen in photos, it copies, it can't be looked at...). Check that it's not done yet: `ls /home/user/dclass-wt/last-light/kit3d`.
 - **The fighter:** one with a model in `~/jjk_models` (Yuji, Gojo, Megumi; Sukuna uses Yuji's model) whose powers answer the SCP's twist.
 - Make tasks for both and track them.
+- Do the lore check from the section above before writing anything.
 
 ## 2. The episode (`/home/user/dclass-wt/last-light/kit3d/<scpNNN>`)
 Follow `HANDOFF.md` there.
