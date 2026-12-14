@@ -27,3 +27,7 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - The `mc_*` moves in `moves/` are motion capture from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu; BVH conversion by B. Hahne). It is free for research and commercial use. For a video that uses them, credit "Motion capture: CMU Graphics Lab Motion Capture Database". The `hk_*` moves are hand-keyed here.
 
 The characters themselves (Goku, Naruto, Sukuna, Gojo, Megumi) are copyrighted by their creators. The videos are fan content: fine to post, but monetised uploads can get copyright claims.
+
+## SCP-009 D-class episode (Last Light, Dec 2026)
+- Based on SCP-009 by Chameleon X, https://scp-wiki.wikidot.com/scp-009, CC BY-SA 3.0.
+- Characters/animations: Quaternius (CC0). Sounds: "100 CC0 SFX" (OpenGameArt, CC0). Narration: designed AI voice.
