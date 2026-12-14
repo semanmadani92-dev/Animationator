@@ -1,0 +1,243 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-009 "Red Ice", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Lore shown on screen (scp-wiki SCP-009 by Chameleon X): bright red water in every phase; backwards phases (solid above 0 °C,
+// liquid below, so the tank is kept refrigerated by redundant coolers); any aqueous solution it touches converts
+// (tea, seawater, blood were tested); in people: initial exposure with mild warming, then surface frosting.
+// Hook format: the first and last shots are the same (his raised hand, red ice growing over the fingers), so it loops.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020406); scene.fog = new THREE.FogExp2(0x04070c, .06);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .02, 80);
+let seed = 9; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const cyl = (r1, r2, h, c, o, n = 10) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = cv; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k * .95, k, k * 1.08], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x3c4650) => put(parent, box(w, h, .14, c), x, y, z, ry);
+const RED = 0xd0102a;
+const liquidMat = lam(0xe0182c, { emissive: 0x50000c });
+const iceMat = lam(0xd8142e, { emissive: 0x3a0008, transparent: true, opacity: .9 });
+// red ice: a cluster of 4-sided spikes that grow in with grow(g, k)
+function cluster(n, spread, len, dirs = 'up') {
+  const g = new THREE.Group();
+  for (let i = 0; i < n; i++) {
+    const L = len * (.5 + R() * .7), geo = new THREE.ConeGeometry(L * (.16 + R() * .08), L, 4); geo.translate(0, L / 2, 0);
+    const m = new THREE.Mesh(geo, iceMat); m.castShadow = true;
+    const d = dirs === 'up' ? V((R() - .5) * 1.4, .7 + R() * .6, (R() - .5) * 1.4) : V(R() - .5, R() - .5, R() - .5);
+    d.normalize(); m.quaternion.setFromUnitVectors(V(0, 1, 0), d);
+    m.position.set((R() - .5) * spread, dirs === 'up' ? 0 : (R() - .5) * spread, (R() - .5) * spread);
+    m.userData.d = R() * .5; g.add(m);
+  }
+  return g;
+}
+function grow(g, k) { g.visible = k > 0; for (const m of g.children) { const s = Math.max(.001, ease(clamp((k - m.userData.d) / .5))); m.scale.setScalar(s); } }
+
+// =========== the containment chamber: 6 x 7 m, cold blue light. Tank at the back, coolers on the right wall, a lab bench on the left ===========
+const A = new THREE.Group(); scene.add(A);
+put(A, tiles(6, 7, .2), 0, 0, 0); put(A, box(6, .1, 7, 0x14181c), 0, 3.0, 0);
+wall(A, 6, 3, 0, 1.5, -3.5); wall(A, 7, 3, -3, 1.5, 0, Math.PI / 2); wall(A, 7, 3, 3, 1.5, 0, Math.PI / 2); wall(A, 6, 3, 0, 1.5, 3.5);
+for (let i = 0; i < 26; i++) put(A, box(.18 + R() * .3, .02, .14 + R() * .2, 0xcfe0ee), -2.9 + R() * .1, .2 + R() * 2.6, -3.4 + R() * 6.8, Math.PI / 2);  // frost patches on the walls
+// the tank: heat-resistant alloy, 2 x 2 x 2 m, a thick window in front, red liquid inside
+const TANK = V(0, 1.1, -2.1);
+const tank = new THREE.Group(); tank.position.copy(TANK); A.add(tank);
+const alloy = 0x6a737c;
+put(tank, box(2.1, .12, 2.1, alloy), 0, -1.0, 0); put(tank, box(2.1, .12, 2.1, alloy), 0, 1.0, 0); put(tank, box(.12, 2.1, 2.1, alloy), -1.0, 0, 0); put(tank, box(.12, 2.1, 2.1, alloy), 1.0, 0, 0); put(tank, box(2.1, 2.1, .12, alloy), 0, 0, -1.0);
+for (const [x, w] of [[-.82, .45], [.82, .45]]) put(tank, box(w, 2.1, .12, alloy), x, 0, 1.0);
+put(tank, box(1.2, .35, .12, alloy), 0, .88, 1.0); put(tank, box(1.2, .35, .12, alloy), 0, -.88, 1.0);
+for (const x of [-.95, .95]) for (const y of [-.95, .95]) put(tank, box(.16, .16, .16, 0x3a4048), x, y, 1.02);
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.42), new THREE.MeshLambertMaterial({ color: 0xa8c8e0, transparent: true, opacity: .18 })); glass.position.set(0, 0, 1.0); tank.add(glass);
+const liquid = new THREE.Mesh(new THREE.BoxGeometry(1.86, 1.2, 1.86), liquidMat); liquid.position.y = -.35; tank.add(liquid);
+const surfG = new THREE.PlaneGeometry(1.86, 1.86, 12, 12); surfG.rotateX(-Math.PI / 2);
+const surf = new THREE.Mesh(surfG, lam(0xff2a3a, { emissive: 0x700010 })); surf.position.y = .25; tank.add(surf);
+const tankGlow = new THREE.PointLight(0xff2030, 6, 4.5, 1.3); tankGlow.position.set(0, .2, 1.6); tank.add(tankGlow);
+put(tank, sign(['SCP-009', 'EUCLID'], .42, .2, '#c8ccd0', '#8a0010', 'bold 64px Inter, Arial'), .82, .45, 1.065);
+put(A, sign(['NO WATER', 'WITHIN 30 M'], .8, .4, '#d8c23a', '#151515', 'bold 58px Inter, Arial'), -2.0, 2.0, -3.42);
+// chamber temperature panel (redrawn when the reading changes)
+const tempTex = canvasTex(256, 128, () => {}); const tempPanel = put(A, new THREE.Mesh(new THREE.PlaneGeometry(.42, .21), new THREE.MeshBasicMaterial({ map: tempTex })), TANK.x - .82, TANK.y + .45, TANK.z + 1.065);
+let lastTemp = ''; function setTemp(v, alarm) { const s = (v > 0 ? '+' : '') + v.toFixed(0) + '°C' + (alarm ? '!' : ''); if (s === lastTemp) return; lastTemp = s;
+  const x = tempTex.userData.cv.getContext('2d'); x.fillStyle = '#060a0c'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#7a8a96'; x.font = 'bold 22px Inter, Arial'; x.textAlign = 'center'; x.fillText('CHAMBER', 128, 30);
+  x.fillStyle = alarm ? '#ff4040' : '#60d8ff'; x.font = 'bold 64px Inter, Arial'; x.fillText(s.replace('!', ''), 128, 100); tempTex.needsUpdate = true; }
+// three coolers on the right wall, fans and status lamps; a coolant pipe runs from the tank over to cooler 3
+const coolers = [];
+[-2.4, -1.0, .4].forEach((z, i) => { const c = new THREE.Group(); c.position.set(2.45, 0, z); A.add(c);
+  put(c, box(.9, 1.6, .9, 0x8a929a), 0, .8, 0); put(c, box(.02, .55, .55, 0x22272c), -.46, 1.0, 0);
+  const fan = new THREE.Group(); fan.position.set(-.48, 1.0, 0); c.add(fan); for (let b = 0; b < 4; b++) { const bl = box(.02, .24, .07, 0x5a646e); bl.position.y = .12; const p = new THREE.Group(); p.rotation.x = b * Math.PI / 2; p.add(bl); fan.add(p); }
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.045, 6, 4), new THREE.MeshBasicMaterial({ color: 0x30ff60 })); lamp.position.set(-.46, 1.48, .3); c.add(lamp);
+  put(c, sign([`COOLER ${i + 1}`], .5, .14, '#1a1e22', '#e8ecf0', 'bold 60px Inter, Arial'), -.462, 1.42, -.08, -Math.PI / 2);
+  const panel = put(c, box(.02, .22, .3, 0x30363c), -.46, .55, 0);
+  coolers.push({ c, fan, lamp, panel }); });
+put(A, cyl(.07, .07, 1.6, 0x7c858e), 1.65, 2.35, .4).rotation.z = Math.PI / 2;            // pipe along x, above cooler 3's front
+put(A, cyl(.07, .07, 2.6, 0x7c858e), .85, 2.35, -.9).rotation.x = Math.PI / 2;             // pipe from the tank top to the corner
+put(A, box(.2, .2, .2, 0x5a636c), .85, 2.35, .4); const joint = put(A, box(.18, .1, .18, 0x4a525a), 1.85, 2.28, .4);
+const bead = new THREE.Mesh(new THREE.SphereGeometry(.03, 6, 5), lam(0xff2030, { emissive: 0x900010 })); bead.position.set(1.85, 2.2, .4); A.add(bead);
+const pipeLight = new THREE.SpotLight(0xdce8ff, 0, 3, .5, .5, 1.0); pipeLight.position.set(1.3, 1.6, 1.2); pipeLight.target.position.set(1.85, 2.25, .4); A.add(pipeLight); A.add(pipeLight.target);
+// the lab bench on the left: beaker on a hot plate, then tea, seawater, a blood bag
+const bench = new THREE.Group(); bench.position.set(-2.25, 0, .6); A.add(bench);
+put(bench, box(.9, .06, 2.8, 0x9aa2aa), 0, .9, 0); for (const z of [-1.3, 1.3]) for (const x of [-.38, .38]) put(bench, box(.05, .9, .05, 0x3a4048), x, .45, z);
+const plate = put(bench, box(.34, .06, .34, 0x2a2e32), .1, .96, -.9); const plateTop = put(bench, cyl(.13, .13, .012, 0x3a2a24), .1, .995, -.9);
+const beaker = put(bench, new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .24, 12, 1, true), new THREE.MeshLambertMaterial({ color: 0xb8d8f0, transparent: true, opacity: .25, side: THREE.DoubleSide })), .1, 1.12, -.9);
+const bLiquid = put(bench, cyl(.078, .078, .14, 0xe0182c, { emissive: 0x50000c }, 12), .1, 1.07, -.9);
+const bIce = cluster(16, .1, .16); bIce.position.set(.1, 1.0, -.9); bench.add(bIce);
+const items = [];
+{ const g = new THREE.Group(); g.position.set(.1, .93, 0); bench.add(g); put(g, cyl(.06, .05, .1, 0xe8e4dc), 0, .05, 0); const l = put(g, cyl(.055, .055, .012, 0x7a4a20, {}, 10), 0, .095, 0); put(g, box(.02, .05, .05, 0xe8e4dc), .07, .06, 0); items.push({ g, l, base: 0x7a4a20, top: .1 }); }   // tea
+{ const g = new THREE.Group(); g.position.set(.1, .93, .65); bench.add(g); put(g, new THREE.Mesh(new THREE.CylinderGeometry(.03, .09, .2, 10, 1, true), new THREE.MeshLambertMaterial({ color: 0xc8e0f0, transparent: true, opacity: .3, side: THREE.DoubleSide })), 0, .1, 0);
+  const l = put(g, cyl(.05, .085, .1, 0x2a8a90, {}, 10), 0, .05, 0); items.push({ g, l, base: 0x2a8a90, top: .12 }); }   // seawater flask
+{ const g = new THREE.Group(); g.position.set(.1, .93, 1.3); bench.add(g); const l = put(g, box(.14, .04, .2, 0x5a0810), 0, .02, 0); put(g, cyl(.008, .008, .25, 0x5a0810), 0, .03, .22).rotation.x = Math.PI / 2;
+  put(g, sign(['O+'], .07, .05, '#e9e4d8', '#202020', 'bold 80px Inter, Arial'), 0, .042, 0).rotation.x = -Math.PI / 2; items.push({ g, l, base: 0x5a0810, top: .05 }); }   // blood bag
+for (const it of items) { it.ice = cluster(14, .08, .18); it.ice.position.y = it.top - .02; it.g.add(it.ice); grow(it.ice, 0); }
+// a puddle of plain water on the floor in front
+const PUD = V(-.7, .006, 1.7);
+const puddle = put(A, new THREE.Mesh(new THREE.CircleGeometry(.42, 18), new THREE.MeshLambertMaterial({ color: 0x6a8aa8, transparent: true, opacity: .55 })), PUD.x, PUD.y, PUD.z); puddle.rotation.x = -Math.PI / 2;
+const redPud = put(A, new THREE.Mesh(new THREE.CircleGeometry(.42, 18), lam(0xe0182c, { emissive: 0x50000c })), PUD.x, PUD.y + .002, PUD.z); redPud.rotation.x = -Math.PI / 2;
+const pudIce = cluster(26, .6, .32); pudIce.position.copy(PUD); A.add(pudIce);
+const drop = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 5), lam(0xff2030, { emissive: 0x800010 })); drop.scale.y = 1.4; scene.add(drop);
+// lights: cold overheads, a red glow from the tank, a hemisphere fill
+const lampL = []; for (const [x, z] of [[-1.2, 0], [1.2, 0], [0, 2]]) { const l = new THREE.PointLight(0xbcd4ec, 4.5, 7, 1.1); l.position.set(x, 2.8, z); A.add(l); put(A, box(.6, .04, .2, 0xe0f0ff), x, 2.94, z); lampL.push(l); }
+const hemi = new THREE.HemisphereLight(0x7a9ab8, 0x141018, .65); scene.add(hemi);
+const face = new THREE.SpotLight(0xe8f0ff, 0, 4, .5, .6, 1.2); scene.add(face); scene.add(face.target);
+const redKey = new THREE.PointLight(0xff2a3a, 0, 1.6, 1.4); scene.add(redKey);
+const alarm = new THREE.PointLight(0xff2020, 0, 6, 1.2); alarm.position.set(2.0, 2.6, .4); A.add(alarm);
+
+// =========== D-4172 ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }); scene.add(shadowy(me.root));
+me.root.updateMatrixWorld(true);
+const clip = new THREE.Group(); { const b = box(.24, .32, .02, 0x6a5a40); clip.add(b); const p = sign(['COOLER LOG', '1 ✓  2 ✓  3 ?'], .2, .26, '#e9e4d8', '#202020', 'bold 50px Inter, Arial'); p.position.z = .012; clip.add(p); } scene.add(clip);
+// red ice on his right hand: wrist first (stage 1), then over the fingers (stage 2)
+const iceOn = (boneName, n, len, spread) => { const b = me.bone(boneName); if (!b) return null; const g = cluster(n, spread, len, 'all'); g.position.copy(b.getWorldPosition(V(0, 0, 0))); scene.add(g); b.attach(g); grow(g, 0); return g; };
+const wristIce = iceOn('hand_r', 10, .07, .05);
+const fingerIce = ['index_02_r', 'index_03_r', 'middle_02_r', 'middle_03_r', 'ring_02_r', 'ring_03_r', 'pinky_02_r', 'thumb_02_r', 'thumb_03_r', 'hand_r'].map((b, i) => iceOn(b, 4 + (i === 9 ? 6 : 0), .05 + (i === 9 ? .03 : 0), .035)).filter(Boolean);
+const frostSkin = []; me.root.traverse(n => { if (n.isSkinnedMesh) frostSkin.push(n); });
+
+function aim(b, childW, targetW) {
+  const p = b.getWorldPosition(V(0, 0, 0)), q = new THREE.Quaternion().setFromUnitVectors(childW.clone().sub(p).normalize(), targetW.clone().sub(p).normalize());
+  const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); b.updateMatrixWorld(true);
+}
+function armTo(h, s, T) {
+  h.root.updateMatrixWorld(true);
+  const ua = h.bone('upperarm_' + s), la = h.bone('lowerarm_' + s), hd = h.bone('hand_' + s);
+  const S = ua.getWorldPosition(V(0, 0, 0)), E = la.getWorldPosition(V(0, 0, 0)), Hn = hd.getWorldPosition(V(0, 0, 0));
+  const a = E.distanceTo(S), b = Hn.distanceTo(E), dv = T.clone().sub(S), d = Math.min(dv.length(), (a + b) * .995); dv.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(a * a - along * along, 0));
+  const side = V(s === 'r' ? -1 : 1, 0, 0).applyQuaternion(h.root.quaternion);
+  let pole = V(0, -1, 0).add(side.multiplyScalar(.6)); pole.sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  aim(ua, E, S.clone().add(dv.clone().multiplyScalar(along)).add(pole.multiplyScalar(hh)));
+  aim(la, hd.getWorldPosition(V(0, 0, 0)), S.clone().add(dv.multiplyScalar(d)));
+}
+const fwdOf = h => V(0, 0, 1).applyQuaternion(h.root.quaternion), rightOf = h => V(-1, 0, 0).applyQuaternion(h.root.quaternion);
+const curl = (k) => { for (const f of ['index', 'middle', 'ring', 'pinky']) for (const j of ['01', '02', '03']) { const b = me.bone(`${f}_${j}_r`); if (b) b.rotation.z += k * (j === '01' ? .5 : .7); } };
+const LOOP = { me: V(.35, 0, .55), rot: 0 };
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('10').end, redT = W_('02', /red/i), backT = W_('03', /backwards/i), warmT = W_('03', /warm/i), frzT = W_('03', /freezes/i),
+        meltT = W_('04', /melts/i), zeroT = W_('04', /zero/i), touchT = W_('05', /touches/i), moreT = W_('05', /more/i),
+        teaT = W_('06', /tea/i), seaT = W_('06', /seawater/i), bloodT = W_('06', /blood/i), threeT = W_('07', /three/i), downT = W_('07', /down/i),
+        dropT = W_('08', /drop/i), wristT = W_('08', /wrist/i), warm2T = W_('08', /warm/i), frostT = W_('09', /frosting/i), red2T = W_('09', /red/i),
+        mostT = W_('10', /mostly/i);
+  const loopStart = mostT - .1;
+  const open1 = t < L('02').start, endL = t >= loopStart, loopShot = open1 || endL;
+  // ---------------- liquid in the tank: always moving
+  const pos = surfG.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, .025 * Math.sin(x * 5 + t * 2.3) + .02 * Math.sin(z * 6 - t * 1.7)); } pos.needsUpdate = true; surfG.computeVertexNormals();
+  tankGlow.intensity = 6 + .8 * Math.sin(t * 3);
+  // ---------------- the beaker: heat it, it freezes; cool it, it melts
+  let ice = 0; if (S(warmT, L('04').start + .2)) ice = clamp((t - warmT - .3) / (frzT + .5 - warmT)); else if (S(L('04').start + .2, L('05').start)) ice = 1 - clamp((t - (meltT - .6)) / 1.0);
+  grow(bIce, ice); bLiquid.scale.y = Math.max(.02, 1 - ice); bLiquid.position.y = 1.0 + .07 * bLiquid.scale.y;
+  const heat = S(L('03').start, L('04').start), cold = S(L('04').start, L('05').start);
+  plateTop.material.color.setHex(heat ? (Math.sin(t * 6) > 0 ? 0xff6020 : 0xe04010) : cold ? 0x60c8ff : 0x3a2a24);
+  plateTop.material.emissive = new THREE.Color(heat ? 0x802000 : cold ? 0x104060 : 0x000000);
+  // ---------------- the puddle: a drop falls in, red spreads, then it grows up into ice
+  const d0 = L('05').start + .1;
+  const pk = clamp((t - touchT + .05) / (moreT + .5 - touchT)); redPud.scale.setScalar(Math.max(.001, ease(pk))); redPud.visible = t > touchT - .05 && t < L('06').start + .2;
+  grow(pudIce, S(moreT, L('06').start + .2) ? clamp((t - moreT) / 1.0) : 0);
+  // ---------------- tea, seawater, blood
+  [teaT, seaT, bloodT].forEach((w, i) => { const it = items[i], k = S(L('06').start, L('07').start) ? clamp((t - w + .05) / .6) : 0; grow(it.ice, k); it.l.material.color.setHex(k > 0 ? RED : it.base); it.l.material.emissive = new THREE.Color(k > 0 ? 0x50000c : 0); });
+  // ---------------- D-4172
+  let mePos = LOOP.me.clone(), meRot = LOOP.rot, segs = [{ clip: 'Idle_Loop', t0: -9 }], fear = .3, tears = 0, flinch = 0, hand = null, holdClip = false, iceW = 0, iceF = 0;
+  if (t >= dropT - .5) iceW = clamp((t - wristT) / 1.6);
+  if (t >= frostT - .6) iceF = clamp((t - frostT + .3) / 1.8);
+  if (open1) { iceW = 1; iceF = .75 + .15 * clamp(t / L('02').start); }
+  if (endL) { iceW = 1; iceF = .75 + .25 * clamp((t - loopStart) / 2.5); }
+  if (loopShot) { fear = .95; tears = .6; flinch = .03 * Math.sin(t * 17); hand = 'face'; }
+  else if (t < L('07').start) { mePos = V(1.15, 0, .2); meRot = Math.PI + .25; fear = t < L('03').start ? .2 : .3; holdClip = true; }
+  else if (t < L('08').start) { const k = clamp((t - L('07').start) / (downT - .2 - L('07').start)); mePos = V(1.55, 0, lerp(-2.6, .15, k)); meRot = 0; segs = [{ clip: 'Walk_Loop', t0: -9 }]; holdClip = true; fear = .2;
+    if (t > downT - .2) { mePos = V(1.55, 0, .15); meRot = lerp(0, Math.PI / 2, ease(clamp((t - downT + .2) / .4))); segs = [{ clip: 'Walk_Loop', t0: -9 }, { clip: 'Idle_Loop', t0: downT - .2 }]; fear = .55; } }
+  else if (t < L('09').start) { mePos = V(1.55, 0, .35); meRot = Math.PI / 2; fear = t > wristT ? .8 : .4; hand = 'panel'; flinch = t > wristT ? .18 * (1 - clamp((t - wristT) / .7)) : 0; }
+  else { mePos = V(1.55, 0, .35); meRot = Math.PI / 2 - .9; fear = .85; tears = .3; hand = 'face'; }
+  me.root.position.copy(mePos); me.root.rotation.y = meRot; pose(me, segs, t);
+  setFear(me, fear, t, tears); bodyFear(me, fear, t, flinch);
+  me.root.updateMatrixWorld(true);
+  const hp = me.bone('Head').getWorldPosition(V(0, 0, 0)), F = fwdOf(me), Rt = rightOf(me);
+  if (hand === 'face') { const shake = .006 * Math.sin(t * 23); armTo(me, 'r', hp.clone().add(F.clone().multiplyScalar(.3)).add(Rt.clone().multiplyScalar(.16 + shake)).add(V(0, -.17, 0))); curl(.35 + .1 * Math.sin(t * 5)); }
+  else if (hand === 'panel') { const reach = ease(clamp((t - L('08').start) / .5)); const hn = me.bone('hand_r').getWorldPosition(V(0, 0, 0)); armTo(me, 'r', hn.lerp(V(2.02, 1.12, .47), reach)); }
+  me.root.updateMatrixWorld(true);
+  if (wristIce) grow(wristIce, t < L('09').start && !loopShot ? iceW * .55 : Math.max(iceW * .55, iceF));
+  fingerIce.forEach((g, i) => grow(g, clamp(iceF * 1.3 - i * .03)));
+  clip.visible = holdClip; if (holdClip) { const hl = me.bone('hand_l').getWorldPosition(V(0, 0, 0)); clip.position.copy(hl).add(F.clone().multiplyScalar(.08)).add(V(0, .06, 0)); clip.lookAt(clip.position.clone().add(F).add(V(0, .8, 0))); }
+  const handP = me.bone('hand_r').getWorldPosition(V(0, 0, 0));
+  // ---------------- the drops: into the puddle (line 05), onto his wrist (line 08)
+  drop.visible = false;
+  if (S(d0, touchT)) { const k = clamp((t - d0) / (touchT - d0)); drop.visible = true; drop.position.copy(PUD).add(V(0, lerp(1.7, .02, k * k), 0)); }
+  if (S(dropT - .3, wristT)) { const k = clamp((t - dropT + .3) / (wristT - dropT + .3)); drop.visible = true; drop.position.set(1.85, lerp(2.22, handP.y + .03, k * k), .4).lerp(V(handP.x, handP.y + .03, handP.z), k * .9); }
+  bead.visible = S(L('08').start - .5, dropT - .3); bead.scale.setScalar(.4 + .6 * clamp((t - L('08').start + .5) / (dropT - L('08').start + .2))); pipeLight.intensity = S(L('08').start, wristT) ? 8 : 0;
+  // ---------------- coolers, alarm, chamber temperature
+  const c3down = t >= downT - .15 && !loopShot;
+  coolers.forEach((c, i) => { const off = i === 2 && c3down; c.fan.rotation.x = off ? 0 : t * (9 + i); c.lamp.material.color.setHex(off ? (Math.sin(t * 10) > 0 ? 0xff2020 : 0x400000) : 0x30ff60); });
+  alarm.intensity = c3down && t < L('10').start ? (Math.sin(t * 8) > 0 ? 4 : .3) : 0;
+  let temp = -27; if (c3down) temp = lerp(-27, -4, clamp((t - downT) / 4)); setTemp(temp, temp > -5);
+  // ---------------- lights
+  hemi.intensity = .65; const fl = S(downT - .1, downT + .1) ? .2 : 1; for (const l of lampL) l.intensity = 4.5 * fl;
+  face.intensity = loopShot || t >= L('09').start ? 6 : 0; face.position.copy(hp).add(F.clone().multiplyScalar(.9)).add(V(.2, .5, 0)); face.target.position.copy(hp);
+  redKey.intensity = (iceF + iceW) > 0 ? .6 + 1.2 * iceF : 0; redKey.position.copy(handP).add(F.clone().multiplyScalar(.15)).add(V(0, .05, 0));
+  // ---------------- camera (always moving)
+  let p, look, fov = 50, burn = 0, shake = 0;
+  const faceHand = (k, d0, d1) => { const mid = hp.clone().lerp(handP, .5); p = hp.clone().add(F.clone().multiplyScalar(lerp(d0, d1, k))).add(Rt.clone().multiplyScalar(.08)).add(V(0, -.02, 0)); look = mid; fov = 48; };
+  if (loopShot) { const k = open1 ? t / L('02').start : clamp((t - loopStart) / 2.2); faceHand(k, .95, .78); burn = .16; shake = .002; }
+  else if (t < L('03').start) { const u = prog('02'); p = V(lerp(-.5, -.25, u), lerp(1.6, 1.4, u), lerp(2.6, 1.3, u)); look = TANK.clone().add(V(0, lerp(-.1, -.25, u), 0)); fov = 50; burn = t > redT ? .1 : 0; }
+  else if (t < L('05').start) { const u = clamp((t - L('03').start) / (L('05').start - L('03').start)); const B = V(-2.15, 1.05, -.3);
+    if (t < zeroT - .1 || t < L('04').start) { p = V(lerp(-1.15, -1.3, u), lerp(1.4, 1.32, u), lerp(.15, .05, u)); look = B; fov = 44; shake = t > frzT ? .002 : 0; }
+    else { const k = clamp((t - zeroT + .1) / 1.2); p = V(lerp(-.45, -.25, k), 1.55, lerp(.3, .55, k)); look = V(-.6, 1.4, -1.03); fov = 48; } }    // the -27 panel and the tank
+  else if (t < L('06').start) { const u = prog('05'); p = PUD.clone().add(V(lerp(.75, .6, u), lerp(.55, .42, u), lerp(1.0, .8, u))); look = PUD.clone().add(V(0, t < touchT ? lerp(.6, .05, clamp((t - d0) / (touchT - d0))) : .08, 0)); fov = 46; burn = t > moreT ? .1 : 0; }
+  else if (t < L('07').start) { const z = t < seaT - .1 ? 0 : t < bloodT - .1 ? .65 : 1.3, u = prog('06'); p = V(-1.35, 1.35, .6 + z + lerp(-.1, .1, u)); look = V(-2.15, 1.0, .6 + z); fov = 36; }
+  else if (t < L('08').start) { const u = prog('07'); if (t < downT - .2) { p = V(lerp(.3, .4, u), 1.5, mePos.z + 1.9); look = V(1.8, 1.0, mePos.z - .3); fov = 52; } else { p = V(.6, 1.6, 1.9); look = V(2.2, 1.2, .3); fov = 46; shake = .002; burn = .06; } }
+  else if (t < L('09').start) { const k = clamp((t - L('08').start) / (L('09').start - L('08').start));
+    if (t < wristT - .9) { p = V(lerp(1.5, 1.55, k), lerp(1.85, 1.9, k), lerp(1.2, 1.05, k)); look = V(1.85, lerp(2.2, 2.0, k), .4); fov = 40; }       // the pipe joint: a bead forms
+    else { p = handP.clone().add(V(lerp(-.2, -.16, k), .32, lerp(.3, .24, k))); look = handP.clone().add(V(-.04, .02, 0)); fov = 40; burn = t > warm2T ? .1 : 0; } }
+  else { const u = prog('09'); faceHand(u, 1.15, .98); burn = .12; shake = .0015; }
+  p.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(p); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---------------- HUD
+  let hud = '', over = '';
+  if (S(L('02').start, L('03').start)) hud = title('SCP-009', 'EUCLID') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060') + (t > redT - .05 ? T('"RED ICE"', 80, 450, 44, 1, 300, 8, 'start', '#ff6070') : '');
+  else if (S(L('03').start, L('04').start)) hud = T('HEATED ABOVE 0°C', 80, 330, 28, t > warmT - .05 ? .9 : 0, 300, 8, 'start', '#ffa060') + (t > frzT - .05 ? T('SOLID', 80, 410, 64, 1, 300, 8, 'start', '#ff6070') : '');
+  else if (S(L('04').start, L('05').start)) hud = t < zeroT - .1 ? T('COOLED BELOW 0°C', 80, 330, 28, .9, 300, 8, 'start', '#80d0ff') + (t > meltT - .05 ? T('LIQUID', 80, 410, 64, 1, 300, 8, 'start', '#80d0ff') : '') : T('KEEP BELOW', 80, 330, 28, .8, 300, 8) + T('-5°C', 80, 410, 64, 1, 300, 8, 'start', '#80d0ff');
+  else if (S(L('05').start, L('06').start)) hud = T('CONTACT WITH WATER', 80, 330, 28, .8, 300, 8) + (t > touchT ? T('CONVERTS', 80, 410, 64, blink(t), 300, 8, 'start', '#ff6070') : '');
+  else if (S(L('06').start, L('07').start)) hud = T('TESTED ON', 80, 330, 28, .8, 300, 8) + [['TEA', teaT], ['SEAWATER', seaT], ['BLOOD', bloodT]].map(([s, w], i) => t > w - .05 ? T(s + '  ✓', 80, 410 + i * 62, 50, 1, 300, 8, 'start', '#ff6070') : '').join('');
+  else if (S(L('07').start, L('08').start)) hud = T('ROUNDS  04:00', 80, 330, 28, .8, 300, 8) + (t > downT - .15 ? T('COOLER 3', 80, 410, 44, 1, 300, 8) + T('OFFLINE', 80, 470, 64, blink(t), 300, 8, 'start', '#ff6070') : '');
+  else if (S(L('08').start, L('09').start)) hud = t > wristT ? T('CONTACT · STAGE 1', 80, 330, 28, .9, 300, 8, 'start', '#ffa060') + (t > warm2T - .05 ? T('MILD WARMING', 80, 410, 50, 1, 300, 8, 'start', '#ff6070') : '') : '';
+  else if (S(L('09').start, loopStart)) hud = T('STAGE 2', 80, 330, 28, .9, 300, 8, 'start', '#ffa060') + T('SURFACE FROSTING', 80, 410, 50, blink(t), 300, 8, 'start', '#ff6070');
+  else if (endL && t < tEnd + .15) hud = T('STAGE 3', 80, 330, 28, .9, 300, 8, 'start', '#ffa060') + T('[REDACTED]', 80, 410, 50, blink(t), 300, 8, 'start', '#ff6070');
+  if (S(L('01').start - .1, L('01').start + .15) || S(loopStart, loopStart + .2)) over += `<rect width="${W}" height="${H}" fill="#ff2030" opacity=".22"/>`;
+  if (t >= tEnd + .15) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".5"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>
