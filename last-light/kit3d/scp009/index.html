@@ -101,9 +101,10 @@ const items = [];
 for (const it of items) { it.ice = cluster(14, .08, .18); it.ice.position.y = it.top - .02; it.g.add(it.ice); grow(it.ice, 0); }
 // a puddle of plain water on the floor in front
 const PUD = V(-.7, .006, 1.7);
-const puddle = put(A, new THREE.Mesh(new THREE.CircleGeometry(.42, 18), new THREE.MeshLambertMaterial({ color: 0x6a8aa8, transparent: true, opacity: .55 })), PUD.x, PUD.y, PUD.z); puddle.rotation.x = -Math.PI / 2;
+const puddle = put(A, new THREE.Mesh(new THREE.CircleGeometry(.42, 18), new THREE.MeshLambertMaterial({ color: 0x8ab4dc, emissive: 0x16283a, transparent: true, opacity: .75 })), PUD.x, PUD.y, PUD.z); puddle.rotation.x = -Math.PI / 2;
 const redPud = put(A, new THREE.Mesh(new THREE.CircleGeometry(.42, 18), lam(0xe0182c, { emissive: 0x50000c })), PUD.x, PUD.y + .002, PUD.z); redPud.rotation.x = -Math.PI / 2;
-const pudIce = cluster(26, .6, .32); pudIce.position.copy(PUD); A.add(pudIce);
+const pudIce = cluster(26, .6, .32);
+const pudLight = new THREE.SpotLight(0xdce8ff, 10, 4, .5, .5, 1.0); pudLight.position.set(PUD.x + .4, 2.4, PUD.z + .4); pudLight.target.position.copy(PUD); A.add(pudLight); A.add(pudLight.target); pudIce.position.copy(PUD); A.add(pudIce);
 const drop = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 5), lam(0xff2030, { emissive: 0x800010 })); drop.scale.y = 1.4; scene.add(drop);
 // lights: cold overheads, a red glow from the tank, a hemisphere fill
 const lampL = []; for (const [x, z] of [[-1.2, 0], [1.2, 0], [0, 2]]) { const l = new THREE.PointLight(0xbcd4ec, 4.5, 7, 1.1); l.position.set(x, 2.8, z); A.add(l); put(A, box(.6, .04, .2, 0xe0f0ff), x, 2.94, z); lampL.push(l); }
@@ -192,8 +193,8 @@ window.draw = function (t) {
   clip.visible = holdClip; if (holdClip) { const hl = me.bone('hand_l').getWorldPosition(V(0, 0, 0)); clip.position.copy(hl).add(F.clone().multiplyScalar(.08)).add(V(0, .06, 0)); clip.lookAt(clip.position.clone().add(F).add(V(0, .8, 0))); }
   const handP = me.bone('hand_r').getWorldPosition(V(0, 0, 0));
   // ---------------- the drops: into the puddle (line 05), onto his wrist (line 08)
-  drop.visible = false;
-  if (S(d0, touchT)) { const k = clamp((t - d0) / (touchT - d0)); drop.visible = true; drop.position.copy(PUD).add(V(0, lerp(1.7, .02, k * k), 0)); }
+  drop.visible = false; drop.scale.set(1, 1.4, 1);
+  if (S(d0, touchT)) { const k = clamp((t - d0) / (touchT - d0)); drop.visible = true; drop.scale.set(2.2, 3.2, 2.2); drop.position.copy(PUD).add(V(0, lerp(1.0, .03, k * k), 0)); }
   if (S(dropT - .3, wristT)) { const k = clamp((t - dropT + .3) / (wristT - dropT + .3)); drop.visible = true; drop.position.set(1.85, lerp(2.22, handP.y + .03, k * k), .4).lerp(V(handP.x, handP.y + .03, handP.z), k * .9); }
   bead.visible = S(L('08').start - .5, dropT - .3); bead.scale.setScalar(.4 + .6 * clamp((t - L('08').start + .5) / (dropT - L('08').start + .2))); pipeLight.intensity = S(L('08').start, wristT) ? 8 : 0;
   // ---------------- coolers, alarm, chamber temperature
@@ -213,11 +214,11 @@ window.draw = function (t) {
   else if (t < L('05').start) { const u = clamp((t - L('03').start) / (L('05').start - L('03').start)); const B = V(-2.15, 1.05, -.3);
     if (t < zeroT - .1 || t < L('04').start) { p = V(lerp(-1.15, -1.3, u), lerp(1.4, 1.32, u), lerp(.15, .05, u)); look = B; fov = 44; shake = t > frzT ? .002 : 0; }
     else { const k = clamp((t - zeroT + .1) / 1.2); p = V(lerp(-.45, -.25, k), 1.55, lerp(.3, .55, k)); look = V(-.6, 1.4, -1.03); fov = 48; } }    // the -27 panel and the tank
-  else if (t < L('06').start) { const u = prog('05'); p = PUD.clone().add(V(lerp(.75, .6, u), lerp(.55, .42, u), lerp(1.0, .8, u))); look = PUD.clone().add(V(0, t < touchT ? lerp(.6, .05, clamp((t - d0) / (touchT - d0))) : .08, 0)); fov = 46; burn = t > moreT ? .1 : 0; }
+  else if (t < L('06').start) { const u = prog('05'); p = PUD.clone().add(V(lerp(.75, .6, u), lerp(.55, .42, u), lerp(1.0, .8, u))); look = PUD.clone().add(V(0, .12, 0)); fov = 46; burn = t > moreT ? .1 : 0; }
   else if (t < L('07').start) { const z = t < seaT - .1 ? 0 : t < bloodT - .1 ? .65 : 1.3, u = prog('06'); p = V(-1.35, 1.35, .6 + z + lerp(-.1, .1, u)); look = V(-2.15, 1.0, .6 + z); fov = 36; }
   else if (t < L('08').start) { const u = prog('07'); if (t < downT - .2) { p = V(lerp(.3, .4, u), 1.5, mePos.z + 1.9); look = V(1.8, 1.0, mePos.z - .3); fov = 52; } else { p = V(.6, 1.6, 1.9); look = V(2.2, 1.2, .3); fov = 46; shake = .002; burn = .06; } }
   else if (t < L('09').start) { const k = clamp((t - L('08').start) / (L('09').start - L('08').start));
-    if (t < wristT - .9) { p = V(lerp(1.5, 1.55, k), lerp(1.85, 1.9, k), lerp(1.2, 1.05, k)); look = V(1.85, lerp(2.2, 2.0, k), .4); fov = 40; }       // the pipe joint: a bead forms
+    if (t < wristT - .45) { p = V(lerp(1.5, 1.55, k), lerp(1.85, 1.9, k), lerp(1.2, 1.05, k)); look = V(1.85, lerp(2.2, 2.0, k), .4); fov = 40; }       // the pipe joint: a bead forms
     else { p = handP.clone().add(V(lerp(-.2, -.16, k), .32, lerp(.3, .24, k))); look = handP.clone().add(V(-.04, .02, 0)); fov = 40; burn = t > warm2T ? .1 : 0; } }
   else { const u = prog('09'); faceHand(u, 1.15, .98); burn = .12; shake = .0015; }
   p.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
