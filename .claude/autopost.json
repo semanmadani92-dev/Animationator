@@ -1,7 +1,7 @@
 {
-  "next": "fight",
-  "scp": "009",
-  "fighter": "Gojo",
+  "next": "episode",
+  "scp": null,
+  "fighter": null,
   "posted": [
     {
       "date": "2026-12-13",
@@ -20,6 +20,12 @@
       "title": "One Red Drop Hit My Wrist... Now I'm Freezing 🥶 | SCP-009 #shorts",
       "video_url": "https://www.youtube.com/watch?v=rS-q_NKlGZo",
       "publish_at": "2026-12-15T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-16",
+      "title": "Gojo vs SCP-009: Red Ice Can't Touch Infinity 🧊 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=XtIWfHaQKi0",
+      "publish_at": "2026-12-16T19:30:00+01:00"
     }
   ],
   "requests": {
