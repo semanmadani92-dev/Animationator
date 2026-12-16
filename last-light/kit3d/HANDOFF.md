@@ -4,7 +4,7 @@ Everything for the Last Light 3D episodes is in this folder and `../assets3d`.
 
 ## What's here
 - **Narrator:** D-class prisoner D-4172 tells each SCP story in first person, scared whisper voice.
-- **Episodes:** `scp173`, `scp096`, `scp087`, `scp682` (the lizard), `scp049`, `scp035`, `scp076` (Able, in the new hook format), `scp009` (Red Ice: the newest; heat freezes it, cold melts it, any water it touches converts; red ice spikes grow over his hand), `scp1471` (MalO; a phone camera renders
+- **Episodes:** `scp173`, `scp096`, `scp087`, `scp682` (the lizard), `scp049`, `scp035`, `scp076` (Able, in the new hook format), `scp006` (Fountain of Youth: the newest; a healing spring under a fake chemical plant, the suit tears, the cut closes, a fake "toxic spill" alarm, then the incinerator), `scp009` (Red Ice; heat freezes it, cold melts it, any water it touches converts; red ice spikes grow over his hand), `scp1471` (MalO; a phone camera renders
   to a texture and a real mirror reflection are the only things that see the creature, which lives on render layer 1).
   Each has `index.html` (scene), `script.json` (lines), `jobs.json` (voice jobs), `takes/` (every voice take),
   `tl.json` (word timings), `build_audio.py` (mix), `audio.wav` (final mix) and the finished mp4.

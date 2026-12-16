@@ -1,0 +1,229 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-006 "Fountain of Youth", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Lore shown on screen (scp-wiki SCP-006): a small spring west of Astrakhan with a chemical factory built over it as cover;
+// the liquid repairs DNA, speeds tissue repair and immunity; handlers wear sealed suits that are leak-checked by submersion
+// in water; a code announcement evacuates staff over "toxicity"; anyone who contacts it is confined, studied, then incinerated.
+// Hook format: the first and last shots are the same (his bare, healed hand dripping, incinerator glow), so it loops.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020406); scene.fog = new THREE.FogExp2(0x04070c, .06);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .02, 80);
+let seed = 9; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const cyl = (r1, r2, h, c, o, n = 10) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = cv; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k * .95, k, k * 1.08], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x3c4650) => put(parent, box(w, h, .14, c), x, y, z, ry);
+const WATER = 0x8fe8ff;
+const waterMat = lam(0x5cb8cc, { emissive: 0x0e4452, transparent: true, opacity: .9 });
+const concrete = 0x3e4246;
+
+// =========== the spring room under the plant: 7 x 8 m, concrete, pipes. Spring in the middle, leak-test tank on the left, incinerator on the right ===========
+const A = new THREE.Group(); scene.add(A);
+put(A, tiles(7, 8, .19), 0, 0, 0); put(A, box(7, .1, 8, 0x16181a), 0, 3.2, 0);
+wall(A, 7, 3.2, 0, 1.6, -4, 0, concrete); wall(A, 8, 3.2, -3.5, 1.6, 0, Math.PI / 2, concrete); wall(A, 8, 3.2, 3.5, 1.6, 0, Math.PI / 2, concrete); wall(A, 7, 3.2, 0, 1.6, 4, 0, concrete);
+for (let i = 0; i < 30; i++) put(A, box(.2 + R() * .5, .05 + R() * .3, .02, 0x2a2c2e), -3.2 + R() * 6.4, .2 + R() * 2.8, -3.92);       // stains on the back wall
+// pipes of the "chemical plant" along the back wall and ceiling
+for (const [y, c] of [[2.7, 0x7a6a4a], [2.45, 0x5a6a72], [2.2, 0x7a3a2a]]) put(A, cyl(.08, .08, 7, c), 0, y, -3.8).rotation.z = Math.PI / 2;
+for (const x of [-2.6, -1.2, 1.4]) { put(A, cyl(.06, .06, 2.4, 0x5a6a72), x, 1.2, -3.8); put(A, box(.22, .22, .22, 0x40484e), x, .5, -3.8); }
+put(A, sign(['AZOT CHEMICAL WORKS', 'UNIT 3'], 1.6, .5, '#c8c2a8', '#2a2418', 'bold 46px Inter, Arial'), -.2, 1.75, -3.9);
+put(A, sign(['⚠ DANGER', 'TOXIC VAPOUR'], 1.0, .55, '#e0c02a', '#141414', 'bold 60px Inter, Arial'), 1.9, 1.75, -3.9);
+// the spring: a ring of rough stones round a small pool of clear water, bubbling up from below
+const SP = V(0, 0, -1.3);
+const spring = new THREE.Group(); spring.position.copy(SP); A.add(spring);
+for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = .78 + R() * .08, s = .14 + R() * .1;
+  const st = put(spring, new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), lam(0x5a554c)), Math.cos(a) * r, s * .55, Math.sin(a) * r, R() * 3); st.scale.y = .6 + R() * .3; }
+put(spring, cyl(.74, .6, .1, 0x2a3236, {}, 16), 0, .02, 0);
+const poolG = new THREE.CircleGeometry(.7, 20, 0, Math.PI * 2); poolG.rotateX(-Math.PI / 2);
+const pool = put(spring, new THREE.Mesh(poolG, waterMat), 0, .1, 0);
+const springGlow = new THREE.PointLight(0x9cf0ff, 4, 3.2, 1.3); springGlow.position.set(0, .5, 0); spring.add(springGlow);
+const bubbles = []; for (let i = 0; i < 0; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.015 + R() * .015, 6, 4), new THREE.MeshBasicMaterial({ color: 0xd8f8ff, transparent: true, opacity: .8 }));
+  b.userData = { x: (R() - .5) * .9, z: (R() - .5) * .9, ph: R(), sp: .5 + R() * .6 }; spring.add(b); bubbles.push(b); }
+const sparkles = []; for (let i = 0; i < 26; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(.012, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+  s.userData = { x: (R() - .5) * 1.1, z: (R() - .5) * 1.1, ph: R() * 6 }; spring.add(s); sparkles.push(s); }
+put(A, sign(['SCP-006', 'SAFE'], .5, .24, '#c8ccd0', '#0a4a5a', 'bold 64px Inter, Arial'), -1.0, .5, SP.z + .95, .3).rotation.x = -.5;
+// the leak-test tank on the left: a glass tank of plain water on a steel stand
+const LT = V(-2.4, 0, .9);
+const ltank = new THREE.Group(); ltank.position.copy(LT); A.add(ltank);
+put(ltank, box(1.0, .7, 1.0, 0x50585e), 0, .35, 0);
+put(ltank, new THREE.Mesh(new THREE.BoxGeometry(.9, .7, .9), new THREE.MeshLambertMaterial({ color: 0x9ac8e0, transparent: true, opacity: .45 })), 0, 1.05, 0);
+const ltLight = new THREE.PointLight(0xcfeaff, 5, 3, 1.2); ltLight.position.set(LT.x + .6, 2.4, LT.z + .8); A.add(ltLight);
+const ltSurf = put(ltank, box(.88, .01, .88, 0x6ab4d4, { emissive: 0x103040 }), 0, 1.3, 0);
+put(ltank, sign(['SUIT LEAK TEST'], .7, .16, '#1a1e22', '#e8ecf0', 'bold 52px Inter, Arial'), 0, .55, .505);
+const leakBub = []; for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.018, 6, 4), new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: .9 })); b.userData = { ph: R(), dx: (R() - .5) * .06, dz: (R() - .5) * .06 }; scene.add(b); leakBub.push(b); }
+// the incinerator on the right wall: a steel hatch that swings open on fire
+const INC = V(3.38, 0, .6);
+const inc = new THREE.Group(); inc.position.copy(INC); inc.rotation.y = -Math.PI / 2; A.add(inc);
+put(inc, box(1.7, 1.9, .2, 0x55595c), 0, .95, -.05);
+const fireBack = put(inc, new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0), new THREE.MeshBasicMaterial({ color: 0xff7a20 })), 0, .95, .06);
+const hatchPivot = new THREE.Group(); hatchPivot.position.set(-.6, .95, .09); inc.add(hatchPivot);
+const hatch = put(hatchPivot, box(1.2, 1.1, .08, 0x6e7478), .6, 0, 0); put(hatchPivot, box(.08, .3, .08, 0x2a2c2e), 1.05, 0, .07);
+put(inc, sign(['INCINERATOR'], .9, .2, '#2a1a10', '#ff9040', 'bold 54px Inter, Arial'), 0, 1.75, .06);
+const fire = new THREE.PointLight(0xff6a1a, 0, 9, 1.0); fire.position.set(0, 1.0, .9); inc.add(fire);
+const flames = []; for (let i = 0; i < 10; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(.08 + R() * .06, .3 + R() * .3, 5), new THREE.MeshBasicMaterial({ color: R() > .5 ? 0xffc040 : 0xff5a10 }));
+  f.userData = { x: (R() - .5) * .9, ph: R() * 6 }; inc.add(f); flames.push(f); }
+// alarm: a speaker horn and a rotating red beacon over the door, a red flood
+const horn = put(A, cyl(.04, .22, .3, 0x30343a, {}, 8), -3.2, 2.7, -3.6); horn.rotation.x = Math.PI / 2; horn.rotation.z = .6;
+const beacon = new THREE.Group(); beacon.position.set(0, 3.05, 1.5); A.add(beacon);
+put(beacon, cyl(.1, .12, .14, 0x9a1010, { emissive: 0x500000 }), 0, 0, 0);
+const beam = new THREE.SpotLight(0xff1a1a, 0, 9, .5, .4, 1.0); beam.position.set(0, 0, 0); beacon.add(beam); const beamT = new THREE.Object3D(); beacon.add(beamT); beam.target = beamT;
+const alarmFill = new THREE.PointLight(0xff2020, 0, 9, 1.1); alarmFill.position.set(0, 2.6, 0); A.add(alarmFill);
+// lights: sodium overheads, a hemisphere fill, a face key
+const lampL = []; for (const [x, z] of [[-1.6, -.5], [1.6, -.5], [0, 2]]) { const l = new THREE.PointLight(0xffe0b0, 6.5, 8, 1.1); l.position.set(x, 3.0, z); A.add(l); put(A, box(.6, .04, .2, 0xfff0d0), x, 3.14, z); lampL.push(l); }
+const hemi = new THREE.HemisphereLight(0x8a9aa8, 0x161412, 1.05); scene.add(hemi);
+const face = new THREE.SpotLight(0xe8f0ff, 0, 4, .5, .6, 1.2); scene.add(face); scene.add(face.target);
+const handKey = new THREE.PointLight(0xa8f4ff, 0, 1.4, 1.4); scene.add(handKey);
+
+// =========== D-4172 in a sealed yellow suit: hood, clear visor, green rubber gloves ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172', suit: 0xcab83a, boots: 0x2a3a2a }); scene.add(shadowy(me.root));
+me.root.updateMatrixWorld(true);
+const GLOVE = new THREE.Color(0x2e5a38), SKINC = new THREE.Color(0xd2a88c);
+const handVerts = { l: [], r: [] };
+me.root.traverse(n => { if (!n.isSkinnedMesh) return; const g = n.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+  for (let i = 0; i < g.attributes.position.count; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
+    const nm = n.skeleton.bones[best].name; if (/hand|index|middle|ring|pinky|thumb/i.test(nm)) handVerts[/_l$/.test(nm) ? 'l' : 'r'].push([g.attributes.color, i]); } });
+let gloveState = { l: null, r: null };
+function glove(side, on) { if (gloveState[side] === on) return; gloveState[side] = on; const c = on ? GLOVE : SKINC; let attr = null;
+  for (const [a, i] of handVerts[side]) { a.setXYZ(i, c.r, c.g, c.b); attr = a; a.needsUpdate = true; } }
+{ const hc = me.head.getCenter(V(0, 0, 0)), hs = me.head.getSize(V(0, 0, 0));
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(.5, 12, 8, Math.PI / 2 + .95, Math.PI * 2 - 1.9), new THREE.MeshLambertMaterial({ color: 0xcab83a, flatShading: true, side: THREE.DoubleSide }));
+  hood.scale.set(hs.x * 1.55, hs.y * 1.35, hs.z * 1.55); hood.position.set(hc.x, hc.y + hs.y * .05, hc.z - hs.z * .05); me.root.add(hood); me.bone('Head').attach(hood);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(.5, 12, 8, Math.PI / 2 - 1.0, 2.0, .35, 2.2), new THREE.MeshLambertMaterial({ color: 0xcfeeff, transparent: true, opacity: .16, side: THREE.DoubleSide }));
+  visor.scale.copy(hood.scale); visor.position.copy(hood.position); me.root.add(visor); me.bone('Head').attach(visor);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.5, .04, 4, 16), lam(0x2a2c2e)); ring.scale.set(hs.x * 1.3, hs.y * 1.15, 1); ring.position.set(hc.x, hc.y, hc.z + hs.z * .55); me.root.add(ring); me.bone('Head').attach(ring); }
+// a torn flap of glove and the cut across the back of his right hand
+const hr = me.bone('hand_r');
+const cut = new THREE.Mesh(new THREE.BoxGeometry(.07, .008, .012), new THREE.MeshBasicMaterial({ color: 0xb01020 })); cut.position.copy(hr.getWorldPosition(V(0, 0, 0))).add(V(-.05, .03, .0)); scene.add(cut); hr.attach(cut);
+const drips = []; for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.012, 6, 4), new THREE.MeshBasicMaterial({ color: 0xbff4ff })); d.scale.y = 1.6; d.userData.ph = i / 6; scene.add(d); drips.push(d); }
+const splash = []; for (let i = 0; i < 12; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.018, 6, 4), new THREE.MeshBasicMaterial({ color: 0xc8f6ff })); d.userData = { a: R() * 6.28, v: .6 + R() * .8, up: 1 + R() }; scene.add(d); splash.push(d); }
+
+function aim(b, childW, targetW) {
+  const p = b.getWorldPosition(V(0, 0, 0)), q = new THREE.Quaternion().setFromUnitVectors(childW.clone().sub(p).normalize(), targetW.clone().sub(p).normalize());
+  const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); b.updateMatrixWorld(true);
+}
+function armTo(h, s, T) {
+  h.root.updateMatrixWorld(true);
+  const ua = h.bone('upperarm_' + s), la = h.bone('lowerarm_' + s), hd = h.bone('hand_' + s);
+  const S = ua.getWorldPosition(V(0, 0, 0)), E = la.getWorldPosition(V(0, 0, 0)), Hn = hd.getWorldPosition(V(0, 0, 0));
+  const a = E.distanceTo(S), b = Hn.distanceTo(E), dv = T.clone().sub(S), d = Math.min(dv.length(), (a + b) * .995); dv.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(a * a - along * along, 0));
+  const side = V(s === 'r' ? -1 : 1, 0, 0).applyQuaternion(h.root.quaternion);
+  let pole = V(0, -1, 0).add(side.multiplyScalar(.6)); pole.sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  aim(ua, E, S.clone().add(dv.clone().multiplyScalar(along)).add(pole.multiplyScalar(hh)));
+  aim(la, hd.getWorldPosition(V(0, 0, 0)), S.clone().add(dv.multiplyScalar(d)));
+}
+const fwdOf = h => V(0, 0, 1).applyQuaternion(h.root.quaternion), rightOf = h => V(-1, 0, 0).applyQuaternion(h.root.quaternion);
+const curl = (k) => { for (const f of ['index', 'middle', 'ring', 'pinky']) for (const j of ['01', '02', '03']) { const b = me.bone(`${f}_${j}_r`); if (b) b.rotation.z += k * (j === '01' ? .5 : .7); } };
+const LOOP = { me: V(2.0, 0, 1.5), rot: -2.2 };   // in front of the open incinerator, facing the camera
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('10').end, fakeT = W_('02', /fake/i), healsT = W_('03', /heals/i), cutsT = W_('03', /cuts/i), sickT = W_('03', /sickness/i), dnaT = W_('03', /dna/i),
+        sealedT = W_('04', /sealed/i), dunkT = W_('05', /dunked/i), leaksT = W_('05', /leaks/i), toreT = W_('06', /tore/i), springT = W_('06', /spring/i),
+        closedT = W_('07', /closed/i), secT = W_('07', /seconds/i), toxicT = W_('08', /toxic/i), evacT = W_('08', /evacuate/i),
+        notT = W_('09', /toxic/i), knowT = W_('09', /know/i), studT = W_('10', /studied/i), burnT = W_('10', /burned/i), neverT = W_('10', /never/i);
+  const loopStart = neverT - .1;
+  const open1 = t < L('02').start, endL = t >= loopStart, loopShot = open1 || endL;
+  // ---------------- the spring: ripples, bubbles, sparkles, always moving
+  const pp = poolG.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), r = Math.hypot(x, z); pp.setY(i, .012 * Math.sin(r * 18 - t * 4)); } pp.needsUpdate = true;
+  springGlow.intensity = 4 + .6 * Math.sin(t * 2.6) + (S(L('03').start, L('04').start) ? 2.5 : 0);
+  for (const b of bubbles) { const u = (t * b.userData.sp + b.userData.ph) % 1; b.position.set(b.userData.x * (1 - u * .3), .1 + u * .06, b.userData.z * (1 - u * .3)); b.material.opacity = .8 * (1 - u); }
+  for (const s of sparkles) { const k = Math.max(0, Math.sin(t * 3 + s.userData.ph)); s.position.set(s.userData.x, .14 + .05 * k, s.userData.z); s.scale.setScalar(.3 + k * (S(L('03').start, L('04').start) ? 1.8 : 1)); s.material.opacity = k; }
+  // ---------------- the incinerator: opens on "burned" and stays open in the loop shot
+  const open = loopShot ? 1 : t >= burnT - .4 ? ease(clamp((t - burnT + .4) / .6)) : 0;
+  hatchPivot.rotation.y = -open * 1.9; fire.intensity = open * (14 + 3 * Math.sin(t * 13) + 1.5 * Math.sin(t * 7.3)); fireBack.visible = open > .02;
+  for (const f of flames) { const k = (t * 1.6 + f.userData.ph) % 1; f.visible = open > .05; f.position.set(f.userData.x, .5 + k * .7, .04); f.scale.setScalar((1 - k) * (.8 + .3 * Math.sin(t * 20 + f.userData.ph))); }
+  // ---------------- the alarm: line 08 onwards until the loop
+  const alarmOn = t >= toxicT - .1 && !loopShot;
+  beacon.rotation.y = t * 6; beam.intensity = alarmOn ? 30 : 0; beamT.position.set(Math.cos(0) * 3, -2, 0); alarmFill.intensity = alarmOn ? (Math.sin(t * 8) > 0 ? 3.5 : .6) : 0;
+  // ---------------- D-4172
+  let mePos = LOOP.me.clone(), meRot = LOOP.rot, segs = [{ clip: 'Idle_Loop', t0: -9 }], fear = .3, tears = 0, flinch = 0, hand = null, target = null;
+  const bare = loopShot || t >= toreT - .05;
+  if (loopShot) { fear = .95; tears = .6; flinch = .03 * Math.sin(t * 17); hand = 'face'; }
+  else if (t < L('04').start) { mePos = V(-1.0, 0, 2.6); meRot = Math.PI; }                                                                  // off to the side, walking in later
+  else if (t < L('05').start) { mePos = V(-.55, 0, -.35); meRot = Math.PI * .92; segs = [{ clip: 'Fixing_Kneeling', t0: L('04').start - 1 }]; fear = .2; }
+  else if (t < L('06').start) { mePos = V(LT.x + .5, 0, LT.z + .2); meRot = -Math.PI / 2; fear = .25; hand = 'tank'; }
+  else if (t < L('07').start) { mePos = V(-.3, 0, -.4); meRot = Math.PI * .85; segs = [{ clip: 'Fixing_Kneeling', t0: L('06').start - 1 }]; fear = t > toreT ? .8 : .3; flinch = t > toreT ? .2 * (1 - clamp((t - toreT) / .6)) : 0; hand = 'pool'; }
+  else if (t < L('08').start) { mePos = V(-.3, 0, .1); meRot = .3; fear = .6; hand = 'look'; }
+  else if (t < L('09').start) { mePos = V(-.3, 0, .1); meRot = .3 + .6 * ease(clamp((t - toxicT) / .5)); fear = .85; flinch = t > toxicT ? .15 * (1 - clamp((t - toxicT) / .6)) : 0; }
+  else if (t < L('10').start) { mePos = V(.2, 0, .9); meRot = .4; fear = .9; tears = .3; }
+  else { mePos = V(.5, 0, 1.3); meRot = 1.75; fear = .95; tears = .5; }
+  me.root.position.copy(mePos); me.root.rotation.y = meRot; pose(me, segs, t);
+  setFear(me, fear, t, tears); bodyFear(me, fear, t, flinch);
+  me.root.updateMatrixWorld(true);
+  glove('l', true); glove('r', !bare); cut.visible = bare && !loopShot && t < secT + .2;
+  const hp = me.bone('Head').getWorldPosition(V(0, 0, 0)), F = fwdOf(me), Rt = rightOf(me);
+  if (hand === 'face') { const shake = .006 * Math.sin(t * 23); armTo(me, 'r', hp.clone().add(F.clone().multiplyScalar(.3)).add(Rt.clone().multiplyScalar(.16 + shake)).add(V(0, -.17, 0))); curl(.2 + .1 * Math.sin(t * 5)); }
+  else if (hand === 'look') { armTo(me, 'r', hp.clone().add(F.clone().multiplyScalar(.32)).add(Rt.clone().multiplyScalar(.1)).add(V(0, -.22, 0))); curl(.15); }
+  else if (hand === 'pool') { const k = ease(clamp((t - L('06').start) / .5)), up = t > toreT ? ease(clamp((t - toreT) / .5)) : 0; const hn = me.bone('hand_r').getWorldPosition(V(0, 0, 0)); armTo(me, 'r', hn.lerp(V(SP.x + .1, .12 + up * .45, SP.z + .5 - up * .05), k)); }
+  else if (hand === 'tank') { const k = ease(clamp((t - dunkT + .4) / .6)); const hn = me.bone('hand_r').getWorldPosition(V(0, 0, 0)); armTo(me, 'r', hn.lerp(V(LT.x + .15, lerp(1.5, .98, k), LT.z + .1), clamp((t - L('05').start) / .4))); }
+  me.root.updateMatrixWorld(true);
+  const handP = me.bone('hand_r').getWorldPosition(V(0, 0, 0));
+  // the cut closes on "closed", gone by "seconds"
+  cut.scale.x = Math.max(.02, 1 - clamp((t - closedT + .1) / (secT - closedT + .2)));
+  // water dripping off his bare hand (loop shot and lines 07)
+  const dripping = loopShot || S(toreT, L('08').start);
+  drips.forEach((d, i) => { const u = (t * 1.3 + d.userData.ph) % 1; d.visible = dripping; d.position.copy(handP).add(V((i % 3 - 1) * .025, -.04 - u * .5, (i % 2) * .02)); });
+  // splash when the glove tears at the spring
+  splash.forEach(d => { const u = (t - toreT) / .7; d.visible = u > 0 && u < 1 && !loopShot; if (!d.visible) return; const a = d.userData.a;
+    d.position.copy(handP).add(V(Math.cos(a) * u * .3 * d.userData.v, u * .35 * d.userData.up - u * u * .5, Math.sin(a) * u * .3 * d.userData.v)); });
+  // the leak test: no bubbles = no leak (it passes)
+  leakBub.forEach(b => { b.visible = false; });
+  ltSurf.position.y = 1.3 + .008 * Math.sin(t * 5);
+  // ---------------- lights
+  for (const l of lampL) l.intensity = alarmOn ? 2 : 6.5;
+  face.intensity = loopShot || t >= L('07').start ? 5 : 0; face.position.copy(hp).add(F.clone().multiplyScalar(.9)).add(V(.2, .5, 0)); face.target.position.copy(hp);
+  handKey.intensity = bare ? .6 : 0; handKey.position.copy(handP).add(F.clone().multiplyScalar(.15)).add(V(0, .08, 0));
+  // ---------------- camera (always moving)
+  let p, look, fov = 50, burn = 0, shake = 0;
+  const faceHand = (k, d0, d1) => { const mid = hp.clone().lerp(handP, .5); p = hp.clone().add(F.clone().multiplyScalar(lerp(d0, d1, k))).add(Rt.clone().multiplyScalar(.08)).add(V(0, -.02, 0)); look = mid; fov = 48; };
+  if (loopShot) { const k = open1 ? t / L('02').start : clamp((t - loopStart) / 2.2); faceHand(k, 1.0, .8); burn = .14; shake = .002; }
+  else if (t < L('03').start) { const u = prog('02'); p = V(lerp(.3, .1, u), lerp(2.5, 2.0, u), lerp(3.4, 1.6, u)); look = V(lerp(.6, 0, u), lerp(1.4, .3, u), lerp(-3.8, SP.z, u)); fov = 52; }
+  else if (t < L('04').start) { const u = prog('03'); p = SP.clone().add(V(lerp(.9, .6, u), lerp(.7, .55, u), lerp(1.1, .8, u))); look = SP.clone().add(V(0, .1, 0)); fov = 44; burn = t > dnaT ? .08 : 0; }
+  else if (t < L('05').start) { const u = prog('04'); p = V(lerp(-1.9, -1.7, u), 1.3, lerp(1.4, 1.1, u)); look = V(-.5, .7, -.6); fov = 46; }
+  else if (t < L('06').start) { const u = prog('05'); p = LT.clone().add(V(lerp(.5, .4, u), 2.05, lerp(2.3, 2.0, u))); look = LT.clone().add(V(.3, 1.05, 0)); fov = 48; }
+  else if (t < L('07').start) { const u = prog('06'); { p = V(lerp(.9, .85, u), lerp(1.0, .95, u), lerp(.55, .45, u)); look = handP.clone().lerp(hp, .3); fov = 46; shake = .004 * (1 - clamp((t - toreT) / .8)); burn = .08; } }
+  else if (t < L('08').start) { const u = prog('07'); faceHand(u, .95, .75); }
+  else if (t < L('09').start) { const u = prog('08'); p = V(lerp(1.2, 1.0, u), lerp(.6, .8, u), lerp(2.6, 2.3, u)); look = V(-.2, 1.6, -.6); fov = 56; shake = t > toxicT ? .003 : 0; burn = t > toxicT ? .1 : 0; }
+  else if (t < L('10').start) { const u = prog('09'); faceHand(u, 1.4, 1.0); look = hp.clone(); burn = .08; shake = .0015; }
+  else { const u = prog('10'); p = V(lerp(-.6, -.3, u), 1.5, lerp(3.0, 2.7, u)); look = INC.clone().add(V(-.9, 1.0, .2)); fov = 50; burn = t > burnT ? .14 : 0; shake = t > burnT ? .002 : 0; }
+  p.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(p); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---------------- HUD
+  let hud = '', over = '';
+  if (S(L('02').start, L('03').start)) hud = title('SCP-006', 'SAFE') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060') + (t > fakeT - .05 ? T('COVER: CHEMICAL PLANT', 80, 450, 36, 1, 300, 8, 'start', '#ffd060') : '');
+  else if (S(L('03').start, L('04').start)) hud = T('EFFECTS ON HUMANS', 80, 330, 28, t > healsT - .05 ? .9 : 0, 300, 8, 'start', '#a8f0ff') + [['WOUNDS', cutsT], ['DISEASE', sickT], ['DNA DAMAGE', dnaT]].map(([s, w], i) => t > w - .05 ? T(s + '  REPAIRED', 80, 410 + i * 62, 46, 1, 300, 8, 'start', '#a8f0ff') : '').join('');
+  else if (S(L('04').start, L('05').start)) hud = t > sealedT - .05 ? T('HANDLING', 80, 330, 28, .8, 300, 8) + T('SEALED SUITS ONLY', 80, 410, 54, 1, 300, 8, 'start', '#ffd060') : '';
+  else if (S(L('05').start, L('06').start)) hud = T('SUIT LEAK TEST', 80, 330, 28, .8, 300, 8) + (t > leaksT - .05 ? T('PASS ✓', 80, 410, 64, 1, 300, 8, 'start', '#80ff9a') : '');
+  else if (S(L('06').start, L('07').start)) hud = t > toreT - .05 ? T('SUIT BREACH', 80, 330, 28, .9, 300, 8, 'start', '#ffa060') + T('SKIN CONTACT', 80, 410, 60, blink(t), 300, 8, 'start', '#ff6070') : '';
+  else if (S(L('07').start, L('08').start)) hud = T('TISSUE REPAIR', 80, 330, 28, .9, 300, 8, 'start', '#a8f0ff') + (t > closedT - .05 ? T((t > secT ? '4' : (1 + Math.floor((t - closedT) * 3) % 4)) + ' SEC', 80, 410, 64, 1, 300, 8, 'start', '#a8f0ff') : '');
+  else if (S(L('08').start, L('09').start)) hud = t > toxicT - .1 ? T('⚠ TOXIC SPILL', 80, 330, 44, blink(t), 300, 8, 'start', '#ff6070') + (t > evacT - .05 ? T('EVACUATE', 80, 420, 70, 1, 300, 8, 'start', '#ff6070') : '') : '';
+  else if (S(L('09').start, L('10').start)) hud = T('ACTUAL TOXICITY', 80, 330, 28, .8, 300, 8) + T('0%', 80, 420, 76, 1, 300, 8, 'start', '#a8f0ff') + (t > knowT - .05 ? T('SECRECY PROTOCOL', 80, 490, 34, blink(t), 300, 8, 'start', '#ffd060') : '');
+  else if (S(L('10').start, loopStart)) hud = T('ANYONE EXPOSED', 80, 330, 28, .9, 300, 8, 'start', '#ffa060') + (t > studT - .05 ? T('1. CONFINE + STUDY', 80, 410, 44, 1, 300, 8) : '') + (t > burnT - .05 ? T('2. INCINERATE', 80, 470, 54, blink(t), 300, 8, 'start', '#ff6070') : '');
+  else if (endL && t < tEnd + .15) hud = T('D-4172', 80, 330, 28, .9, 300, 8, 'start', '#ffa060') + T('EXPOSED', 80, 410, 54, blink(t), 300, 8, 'start', '#ff6070');
+  if (S(L('01').start - .1, L('01').start + .15) || S(loopStart, loopStart + .2)) over += `<rect width="${W}" height="${H}" fill="#ff8a30" opacity=".2"/>`;
+  if (alarmOn && Math.sin(t * 8) > 0) over += `<rect width="${W}" height="${H}" fill="#ff1a1a" opacity=".08"/>`;
+  if (t >= tEnd + .15) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".5"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>
