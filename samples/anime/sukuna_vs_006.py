@@ -120,7 +120,7 @@ def build_set():
 build_set()
 
 # ---------------------------------------------------------------- SCP-006: a very small spring in a ring of rough stone, softly glowing
-rock = K.pbr("Rock", (0.13, 0.12, 0.11), 0.85)
+rock = K.pbr("Rock", (0.035, 0.033, 0.03), 0.8)
 rrng = random.Random(6)
 for k in range(16):
     a = 2 * PI * k / 16 + rrng.uniform(-0.1, 0.1); r = 0.62 + rrng.uniform(-0.04, 0.06)
@@ -614,7 +614,7 @@ def override(i, t, u, loc, look):
     if kind == "body": c = HT["spine_03"][t].lerp(HT["pelvis"][t], 0.5); c.z = 0.2; return c + Vector((-0.6 + 0.8 * ul, -1.8 + 0.35 * ul, 0.9 - 0.15 * ul)), c
     if kind == "twitch": c = HT["hand_r"][t].lerp(HT["spine_03"][t], 0.3); c.z = max(c.z, 0.12); return c + Vector((0.1 - 0.15 * ul, -0.85 + 0.08 * ul, 0.42)), c
     if kind == "slook": return s + Vector((1.1 - 1.1 * ul, -1.45 + 0.3 * ul, -0.18 + 0.05 * ul)), s + Vector((0.1, 0, -0.22))
-    if kind == "final": return fit(pool(t, lambda k: spts(k) + [HT["pelvis"][k] + Vector((0, 0, 0.1)), HT["Head"][k]], 6), lens, 0.3 - 0.35 * ul, 0.25)
+    if kind == "final": return fit(pool(t, lambda k: spts(k) + [HT["pelvis"][k] + Vector((0, 0, 0.1)), HT["Head"][k]], 6), lens, -1.05 + 0.2 * ul, 0.25)
     return loc, look
 
 
