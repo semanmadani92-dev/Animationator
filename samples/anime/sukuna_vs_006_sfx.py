@@ -120,7 +120,7 @@ mix = X.BUS / max(1.0, np.abs(X.BUS).max() / 0.9)
 mix *= 1 - X.smooth((t - (t[-1] - 0.6)) / 0.6)
 tmp = OUT + ".raw.wav"
 sf.write(tmp, mix.T.astype(np.float32), X.SR)
-LIM, LN = "alimiter=limit=0.5:attack=2:release=60:level=false", "loudnorm=I=-16:TP=-1.5:LRA=11"
+LIM, LN = "alimiter=limit=0.5:attack=2:release=60:level=false", "loudnorm=I=-16:TP=-3:LRA=11"
 err = subprocess.run(["ffmpeg", "-hide_banner", "-i", tmp, "-af", f"{LIM},{LN}:print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr
 m = json.loads(re.search(r"\{[^{}]*\}\s*$", err).group(0))
 ln2 = f"{LN}:linear=true:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}"
