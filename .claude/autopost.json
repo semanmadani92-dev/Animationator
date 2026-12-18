@@ -1,5 +1,5 @@
 {
-  "next": "fight",
+  "next": "episode",
   "scp": "006",
   "fighter": "Sukuna",
   "posted": [
@@ -32,6 +32,12 @@
       "title": "The Water Healed Me... Now They Have To Burn Me 🔥 | SCP-006 #shorts",
       "video_url": "https://www.youtube.com/watch?v=RYpYCct1i6g",
       "publish_at": "2026-12-17T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-19",
+      "title": "Sukuna vs SCP-006: It Heals Anything... Except Fire 🔥 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=2ltjUH0RAIM",
+      "publish_at": "2026-12-19T19:30:00+01:00"
     }
   ],
   "requests": {
@@ -59,7 +65,8 @@
     "Ugw2czl2zcAFmDWjGIZ4AaABAg",
     "UgxwadM-4dIDMAYAgtN4AaABAg",
     "UgzqRHhbTDhwcpy6z2V4AaABAg",
-    "UgxXIgcjXtZwbm3TDxt4AaABAg"
+    "UgxXIgcjXtZwbm3TDxt4AaABAg",
+    "Ugwnx6o9GJN4UAsGtcB4AaABAg"
   ],
   "skipped": [
     "UgzNsFpW_M00kU7rgml4AaABAg"
