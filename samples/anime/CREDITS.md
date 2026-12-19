@@ -19,6 +19,7 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - **SCP-1471 (MalO)** by LurkD: https://scp-wiki.wikidot.com/scp-1471. MalO in `yuji_vs_1471.py` is the CC0 Quaternius mannequin with a procedural dog skull and fur tufts; the phone is procedural. The original SCP image is not used.
 - **SCP-009 (Red Ice)** by Chameleon X: https://scp-wiki.wikidot.com/scp-009. The red ice, the tank, the water and the rain in `gojo_vs_009.py` are procedural. The original SCP image (by S D Locke) is not used.
 - **SCP-006 (Fountain of Youth)**: https://scp-wiki.wikidot.com/scp-006, CC BY-SA 3.0. Original author unknown; rewrites by Epic Phail Spy and Proxtown. The spring, the room and the healing in `sukuna_vs_006.py` are procedural; the D-class is the CC0 Quaternius mannequin. The SCP image (by CityToast) is not used.
+- **SCP-2521 (●●|●●●●●|●●|●)**: https://scp-wiki.wikidot.com/scp-2521, CC BY-SA 3.0, by LurkD. The creature, the office and the pictogram posters in the D-class episode are procedural; the people are the CC0 Quaternius mannequin. The article's images are not used.
 
 ## Sound
 - Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py, *_939_sfx.py and *_035_sfx.py mixes and beat_sfx.py).
