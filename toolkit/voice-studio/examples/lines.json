@@ -1,0 +1,6 @@
+[
+ {"name": "dclass1", "text": "Don't install the MalO app.", "voice": "dclass_terrified_1"},
+ {"name": "narr1", "text": "In this world, everyone can see their luck. Except him.", "voice": "narrator"},
+ {"name": "hero1", "text": "So you're the one in all the pictures.", "design": "A teenage boy, about sixteen, bright and energetic, warm with a slight rasp, clear English", "style": "curious and unimpressed"},
+ {"name": "hero2", "text": "Black Flash!", "design": "A teenage boy, about sixteen, bright and energetic, warm with a slight rasp, clear English", "style": "shouting with full force"}
+]

@@ -1,0 +1,63 @@
+{
+ "_about": "Ready-made voices. All were DESIGNED from a text description with Qwen3-TTS VoiceDesign; none is a real person's voice. 'wav' + 'text' are the reference take: clone new lines from them so the voice stays the same every time. 'voice' is the description it was made from.",
+ "narrator": {
+  "voice": "A seventeen-year-old American boy with a youthful but deepened voice, super hyped and animated, telling his friends an unbelievable story at a quick pace with excited emphasis on key words.",
+  "wav": "narrator.wav",
+  "text": "In this world, everyone can see their luck. Most people get fifty percent. But Zeke? He was born with zero. Then one morning... everything changed."
+ },
+ "mark": {
+  "voice": "A fifteen-year-old boy with a dry, deadpan, unimpressed voice. Calm, flat and a little tired, like the only sensible person in the room. Speaks plainly with a subtle sarcastic edge.",
+  "wav": "mark.wav",
+  "text": "Or... I could just do this."
+ },
+ "reginald": {
+  "voice": "A middle-aged man with a deep, booming baritone voice, low-pitched and chesty. Extremely dramatic and overconfident, like a heroic knight in an old adventure film, projecting every word with gusto.",
+  "wav": "reginald.wav",
+  "text": "I am Sir Reginald, the bravest knight in all the land, and I fear nothing!"
+ },
+ "vexmore": {
+  "voice": "A deep, rich, sinister male voice with a theatrical villain delivery. Slow and menacing, savouring every word, then bursting into an evil laugh.",
+  "wav": "vexmore.wav",
+  "text": "Mwahahaha! You shall never cross this bridge, hero! Prepare for the battle of the century!"
+ },
+ "bumblewick": {
+  "voice": "A very old man with a wobbly, raspy, absent-minded voice. Slow and rambling, kind but confused, pausing as if he forgot what he was saying.",
+  "wav": "bumblewick.wav",
+  "text": "Hmm... was that... allowed?"
+ },
+ "grub": {
+  "voice": "A small goblin creature with a high-pitched, squeaky, nasal voice. Frantic and panicky, talking fast.",
+  "wav": "grub.wav",
+  "text": "Boss?! BOSS! Oh no, oh no, oh no!"
+ },
+ "lastlight_whisper": {
+  "voice": "A man speaking in a hushed, breathy near-whisper, very close to the microphone, as if hiding from something in the dark. Tense, slow, quiet and intimate.",
+  "wav": "lastlight_whisper.wav",
+  "text": "There's a store with no exits. And at ten p.m.... the lights go out. Then you see the staff. Tall. Silent. No faces.",
+  "use": "LastLightSCP channel narrator (older episodes)"
+ },
+ "dclass_nervous_1": {
+  "voice": "A man speaking in a hushed, breathy near-whisper, very close to the microphone, as if hiding from something in the dark. Nervous and uneasy, his breath slightly unsteady, voice tight with a fear he is trying hard to control.",
+  "wav": "dclass_nervous_1.wav",
+  "text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "use": "D-4172, the LastLightSCP episode narrator (calm lines)"
+ },
+ "dclass_nervous_2": {
+  "voice": "A man speaking in a hushed, breathy near-whisper, very close to the microphone, as if hiding from something in the dark. Anxious and tense, swallowing hard, small shaky breaths between phrases, trying to stay calm.",
+  "wav": "dclass_nervous_2.wav",
+  "text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "use": "D-4172, the LastLightSCP episode narrator (calm lines)"
+ },
+ "dclass_terrified_1": {
+  "voice": "A man speaking in a hushed, breathy near-whisper, very close to the microphone, as if hiding from something in the dark. Terrified and on the verge of tears, trembling shaky breath, voice cracking and catching, panicked breathing between words.",
+  "wav": "dclass_terrified_1.wav",
+  "text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "use": "D-4172, the LastLightSCP episode narrator (scary lines)"
+ },
+ "dclass_terrified_2": {
+  "voice": "A man speaking in a hushed, breathy near-whisper, very close to the microphone, as if hiding from something in the dark. Absolutely terrified, sobbing quietly, voice shaking and breaking, gasping for breath, barely holding himself together.",
+  "wav": "dclass_terrified_2.wav",
+  "text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "use": "D-4172, the LastLightSCP episode narrator (scary lines)"
+ }
+}
