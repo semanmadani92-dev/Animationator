@@ -23,10 +23,10 @@ description: Make a "pair" for this project: one SCP D-class episode (three.js, 
 - **Final fight renders:** split across 4–5 helper machines on Haiku (see `samples/anime/FIGHTKIT.md`, "Helper machines").
 - **Waits:** background jobs under 2 h; foreground wait loops under 10 min. If the worker restarts, restart renders: they resume.
 
-## What works on the channel (LastLightSCP analytics and comments, Nov 22 - Dec 13 2026)
+## What works on the channel (LastLightSCP analytics and comments, Nov 22 - Dec 14 2026; last weekly review Dec 14)
 Re-check with Windsor (fields video_title, views, engaged_views, average_view_percentage, likes, subscribers_gained; last_30dT) and update this section when the numbers change.
-- **Anime vs SCP fights do best:** 1.2k-1.6k views each, with 49-82% of each video watched. Top: Gojo vs SCP-939 (1.6k views, 82%) and Sukuna vs SCP-999 (79%).
-- **D-class episodes in the hook format also work** (1.2k-1.4k views; SCP-457 had 76% watched, and SCP-939 gained the most subscribers, +6). The early long, explainer-style videos got 25-70 views. Never go back to that style.
+- **Anime vs SCP fights do best:** 1.3k-1.9k views each. Top: Gojo vs SCP-939 (1.9k views, 79% watched, 29 s average). JJK fighters hold viewers best (Gojo/Sukuna 71-79%); Goku and Naruto vs 106 fights hold about 50%. Prefer Gojo, Sukuna, Yuji, Megumi.
+- **D-class episodes in the hook format also work** (1.2k-1.4k views; SCP-457 had 76% watched; SCP-939 gained the most subscribers, +7; SCP-035 held only 46%: too much setup before the scare). The early long, explainer-style videos got 25-70 views. Never go back to that style.
 - **Titles that work:**
   - Fights: "<Hero> vs SCP-XXX: <twist> <emoji> #shorts" or "<Hero> Tried To <verb> SCP-XXX... <result> 💀 #shorts".
   - Episodes: first person with a threat, e.g. "It Called My Name... In My Voice 😨 | SCP-939 #shorts".
@@ -38,6 +38,7 @@ Re-check with Windsor (fields video_title, views, engaged_views, average_view_pe
   - So before the script, write down the SCP's 3 defining traits from its article (how it looks, how it attacks or harms, its special rule), and make each one visible on screen. The SCP fights with ITS powers (possession, mimicry, a rule that can't be broken), never as a generic brawler. Harmless or passive SCPs (e.g. SCP-1471, which "has never hurt anyone") don't trade punches: build the fight around their rule, and let the hero lose to it or outsmart it.
   - Match its look to the article (shape, size, colour).
 - **Viewers ask lore questions** ("Does he double when it gets killed?") and request SCPs. End on a twist or open question so they comment. Requests: make the most-asked ones first and credit the requester.
+- **Relatable hooks get comments:** the SCP-1471 "free app, free friend" episode got 3 joke comments in a day. A twist that puts the viewer in it ("you're mostly water") works.
 - **Viewers want both formats:** "make some videos like this and some like ur old content". Keep alternating episode and fight.
 
 ## 1. Pick the SCP and the fighter

@@ -78,3 +78,5 @@ The environment's setup script installs Blender and the models. The environment 
 
 `render_blend.py SCENE.blend MODE OUT [range]` renders any saved scene directly. It gives the same frames as the script (SSIM 1.00).
 A Haiku helper makes the same frames as any other session: Blender draws them, not the agent.
+
+**Check where helpers really run.** On Dec 15 2026 the 5 "remote" Haiku helpers all started on this same 4-core machine (memory hit 14/15 GB, two renders died). After starting helpers, run `pgrep -af render_blend`: if they are local, keep at most 2-3 renders at once (each takes about 3 GB) and render the rest here with `VS_TWOS=1 render_blend.py SCENE.blend final OUT/frames A-B` (finished frames are skipped). A 960-frame fight took about 1 h 50 min that way.

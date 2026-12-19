@@ -1,0 +1,75 @@
+{
+  "next": "episode",
+  "scp": "006",
+  "fighter": "Sukuna",
+  "posted": [
+    {
+      "date": "2026-12-13",
+      "title": "SCP-1471 (MalO) D-class episode",
+      "video_url": "https://youtu.be/v-X5JCzwVAM",
+      "publish_at": "2026-12-13"
+    },
+    {
+      "date": "2026-12-14",
+      "title": "Yuji vs SCP-1471",
+      "video_url": null,
+      "publish_at": "2026-12-14T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-15",
+      "title": "One Red Drop Hit My Wrist... Now I'm Freezing 🥶 | SCP-009 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=rS-q_NKlGZo",
+      "publish_at": "2026-12-15T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-16",
+      "title": "Gojo vs SCP-009: Red Ice Can't Touch Infinity 🧊 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=XtIWfHaQKi0",
+      "publish_at": "2026-12-16T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-17",
+      "title": "The Water Healed Me... Now They Have To Burn Me 🔥 | SCP-006 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=RYpYCct1i6g",
+      "publish_at": "2026-12-17T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-19",
+      "title": "Sukuna vs SCP-006: It Heals Anything... Except Fire 🔥 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=2ltjUH0RAIM",
+      "publish_at": "2026-12-19T19:30:00+01:00"
+    }
+  ],
+  "requests": {
+    "682": [
+      "Ugx3hmcxV0MJS147_ph4AaABAg"
+    ],
+    "049": [
+      "UgyF5ecP2Pn0zSVn5Mt4AaABAg"
+    ],
+    "999": [
+      "UgzCt_ulioYKyR9HVE54AaABAg"
+    ],
+    "457": [
+      "Ugzp3PjxYfRGjvtTVL14AaABAg",
+      "UgwTAvpu5JstnfRj5o14AaABAg"
+    ],
+    "009": [
+      "UgzqRHhbTDhwcpy6z2V4AaABAg"
+    ],
+    "006": [
+      "UgxXIgcjXtZwbm3TDxt4AaABAg"
+    ]
+  },
+  "replied": [
+    "Ugw2czl2zcAFmDWjGIZ4AaABAg",
+    "UgxwadM-4dIDMAYAgtN4AaABAg",
+    "UgzqRHhbTDhwcpy6z2V4AaABAg",
+    "UgxXIgcjXtZwbm3TDxt4AaABAg",
+    "Ugwnx6o9GJN4UAsGtcB4AaABAg"
+  ],
+  "skipped": [
+    "UgzNsFpW_M00kU7rgml4AaABAg"
+  ],
+  "last_review": "2026-12-14"
+}
