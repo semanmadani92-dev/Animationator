@@ -1,7 +1,7 @@
 {
-  "next": "fight",
-  "scp": "2521",
-  "fighter": "Megumi",
+  "next": "episode",
+  "scp": null,
+  "fighter": null,
   "posted": [
     {
       "date": "2026-12-13",
@@ -44,6 +44,12 @@
       "title": "Don't Say Its Name... It Takes Whoever Does 😨 | SCP-2521 #shorts",
       "video_url": "https://www.youtube.com/watch?v=9lUpgrJRvvw",
       "publish_at": "2026-12-20T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-21",
+      "title": "Megumi vs SCP-2521: He Described It... Big Mistake 💀 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=EWcW-YJkZF8",
+      "publish_at": "2026-12-21T19:30:00+01:00"
     }
   ],
   "requests": {
@@ -77,6 +83,5 @@
   "skipped": [
     "UgzNsFpW_M00kU7rgml4AaABAg"
   ],
-  "last_review": "2026-12-14",
-  "fighter_note": "Megumi answers 2521's rule: Ten Shadows summons are silent hand signs (no words), so he can fight without describing it; it must still take anyone who speaks or writes about it."
+  "last_review": "2026-12-14"
 }
