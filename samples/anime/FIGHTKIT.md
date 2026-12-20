@@ -80,3 +80,19 @@ The environment's setup script installs Blender and the models. The environment 
 A Haiku helper makes the same frames as any other session: Blender draws them, not the agent.
 
 **Check where helpers really run.** On Dec 15 2026 the 5 "remote" Haiku helpers all started on this same 4-core machine (memory hit 14/15 GB, two renders died). After starting helpers, run `pgrep -af render_blend`: if they are local, keep at most 2-3 renders at once (each takes about 3 GB) and render the rest here with `VS_TWOS=1 render_blend.py SCENE.blend final OUT/frames A-B` (finished frames are skipped). A 960-frame fight took about 1 h 50 min that way.
+
+## Rebuilding the sound library (`~/sfx_cc0`) on a fresh machine
+The OpenGameArt CC0 packs aren't in git. From `~/sfx_cc0` (Dec 20 2026):
+```
+B=https://opengameart.org/sites/default/files
+curl -sLo s.zip $B/100-CC0-SFX_0.zip && unzip -q s.zip -d sfx100
+curl -sLo c.zip $B/80-CC0-creature-SFX_0.zip && unzip -q c.zip -d creature
+curl -sLo w.zip $B/swishes.zip && unzip -q w.zip -d swish
+curl -sLo h.7z $B/independent_nu_ljudbank-hits_and_punches.7z   # extract into hits/ (pip install py7zr)
+```
+`scp939.glb` (the dogs) comes from the scratch dataset: `helpers.fetch_assets(~/jjk_models)`.
+
+## Extra limbs (`megumi_vs_2521.py`)
+- Long limbs: key pose-bone scale (0.85, 1.3, 0.85) on the arm bones after `L.bake`; the keyed scale wins over the clips.
+- Extra arms: a NURBS curve per arm (5 points + 3 finger splines) with a bevel, every point keyed per frame. The hand goes to targets through weighted events (reach, swat, grab), and the hanging hands trail a lagged shoulder so they swing instead of snapping.
+- A black creature needs a rough material with low specular (0.9 / 0.08), or the area lights turn it grey.
