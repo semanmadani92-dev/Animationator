@@ -23,22 +23,26 @@ description: Make a "pair" for this project: one SCP D-class episode (three.js, 
 - **Final fight renders:** split across 4–5 helper machines on Haiku (see `samples/anime/FIGHTKIT.md`, "Helper machines").
 - **Waits:** background jobs under 2 h; foreground wait loops under 10 min. If the worker restarts, restart renders: they resume.
 
-## What works on the channel (LastLightSCP analytics and comments, Nov 22 - Dec 14 2026; last weekly review Dec 14)
+## What works on the channel (LastLightSCP analytics and comments, Nov 22 - Dec 21 2026; last weekly review Dec 21)
 Re-check with Windsor (fields video_title, views, engaged_views, average_view_percentage, likes, subscribers_gained; last_30dT) and update this section when the numbers change.
-- **Anime vs SCP fights do best:** 1.3k-1.9k views each. Top: Gojo vs SCP-939 (1.9k views, 79% watched, 29 s average). JJK fighters hold viewers best (Gojo/Sukuna 71-79%); Goku and Naruto vs 106 fights hold about 50%. Prefer Gojo, Sukuna, Yuji, Megumi.
-- **D-class episodes in the hook format also work** (1.2k-1.4k views; SCP-457 had 76% watched; SCP-939 gained the most subscribers, +7; SCP-035 held only 46%: too much setup before the scare). The early long, explainer-style videos got 25-70 views. Never go back to that style.
+- **Views have levelled off at 1.2k-1.5k per video since Dec 1**, about +3 subscribers each. Fights no longer clearly beat episodes (newest fights 1.2-1.3k, episodes 1.2-1.5k). Keep alternating.
+- **Fights:** best hold is Gojo vs SCP-009 (87% watched, 31 s average); Gojo vs 939 (2.0k, 78%), Sukuna vs 999 (78%), Sukuna vs 035 (1.9k, 70%). Yuji vs 1471 held only 57% (a passive SCP is less of a fight). Goku/Naruto fights hold about 50%. Prefer Gojo and Sukuna, then Yuji, Megumi.
+- **Episodes in the hook format:** SCP-009 (68%, 30 s average) and SCP-006 (64%) held best: one simple visual rule (red ice, a healing spring). SCP-1471 got the most views (1.5k) but held 49%; SCP-939 gained the most subscribers (+7). SCP-035 held 46%: too much setup. The early explainer-style videos got 25-70 views. Never go back to that style.
 - **Titles that work:**
   - Fights: "<Hero> vs SCP-XXX: <twist> <emoji> #shorts" or "<Hero> Tried To <verb> SCP-XXX... <result> 💀 #shorts".
-  - Episodes: first person with a threat, e.g. "It Called My Name... In My Voice 😨 | SCP-939 #shorts".
+  - Episodes: first person with a threat, e.g. "One Red Drop Hit My Wrist... Now I'm Freezing 🥶 | SCP-009 #shorts".
   - Keep them short, with one emoji and #shorts.
-- **Length:** fights about 30 s (the best one held 30 s of viewing); episodes 35-40 s. Something must happen every second. People leave during slow setup.
+- **Length:** fights about 30 s; episodes 30-40 s. Something must happen every second. People leave during slow setup.
 - **Lore accuracy is the main complaint:**
   - "This is not a scp 096" (on Naruto vs 096).
   - On Sukuna vs 035: "035 would've manipulated Sukuna into wearing it... it won't just walk forward mindlessly".
   - So before the script, write down the SCP's 3 defining traits from its article (how it looks, how it attacks or harms, its special rule), and make each one visible on screen. The SCP fights with ITS powers (possession, mimicry, a rule that can't be broken), never as a generic brawler. Harmless or passive SCPs (e.g. SCP-1471, which "has never hurt anyone") don't trade punches: build the fight around their rule, and let the hero lose to it or outsmart it.
   - Match its look to the article (shape, size, colour).
+  - The hero's powers must be right too: on Gojo vs 009 a viewer wrote "red and blue is not cold or heat, is push and pull" (Blue pulls/attracts, Red pushes/repels).
 - **Viewers ask lore questions** ("Does he double when it gets killed?") and request SCPs. End on a twist or open question so they comment. Requests: make the most-asked ones first and credit the requester.
 - **Relatable hooks get comments:** the SCP-1471 "free app, free friend" episode got 3 joke comments in a day. A twist that puts the viewer in it ("you're mostly water") works.
+- **Rule SCPs make viewers play along** ("Scp 2521 (see? I survived)"), and they like links between videos ("I kind of meant 006 to heal D-4172 from 009"). Callbacks to earlier episodes are worth a line.
+- **The request queue is empty** (682, 049, 999, 457, 009 and 006 are all made). Ask for requests in the end card or pinned comment.
 - **Viewers want both formats:** "make some videos like this and some like ur old content". Keep alternating episode and fight.
 
 ## 1. Pick the SCP and the fighter

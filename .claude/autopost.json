@@ -1,7 +1,7 @@
 {
-  "next": "episode",
-  "scp": null,
-  "fighter": null,
+  "next": "fight",
+  "scp": "1048",
+  "fighter": "Sukuna",
   "posted": [
     {
       "date": "2026-12-13",
@@ -50,6 +50,12 @@
       "title": "Megumi vs SCP-2521: He Described It... Big Mistake 💀 #shorts",
       "video_url": "https://www.youtube.com/watch?v=EWcW-YJkZF8",
       "publish_at": "2026-12-21T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-22",
+      "title": "It Hugged My Leg... Then Someone Lost An Ear 🧸 | SCP-1048 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=wadyBsnHqEs",
+      "publish_at": "2026-12-22T19:30:00+01:00"
     }
   ],
   "requests": {
@@ -78,10 +84,12 @@
     "UgxwadM-4dIDMAYAgtN4AaABAg",
     "UgzqRHhbTDhwcpy6z2V4AaABAg",
     "UgxXIgcjXtZwbm3TDxt4AaABAg",
-    "Ugwnx6o9GJN4UAsGtcB4AaABAg"
+    "Ugwnx6o9GJN4UAsGtcB4AaABAg",
+    "Ugx1UTsxce7aIL4GEsp4AaABAg",
+    "UgwYz-v6ARwz7Aw-OWF4AaABAg"
   ],
   "skipped": [
     "UgzNsFpW_M00kU7rgml4AaABAg"
   ],
-  "last_review": "2026-12-14"
+  "last_review": "2026-12-21"
 }
