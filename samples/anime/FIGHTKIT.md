@@ -96,3 +96,10 @@ curl -sLo h.7z $B/independent_nu_ljudbank-hits_and_punches.7z   # extract into h
 - Long limbs: key pose-bone scale (0.85, 1.3, 0.85) on the arm bones after `L.bake`; the keyed scale wins over the clips.
 - Extra arms: a NURBS curve per arm (5 points + 3 finger splines) with a bevel, every point keyed per frame. The hand goes to targets through weighted events (reach, swat, grab), and the hanging hands trail a lagged shoulder so they swing instead of snapping.
 - A black creature needs a rough material with low specular (0.9 / 0.08), or the area lights turn it grey.
+
+## Small props that fight (`sukuna_vs_1048.py`)
+- `Bear`: a 33 cm toy from empties and one mesh per part, posed by code every frame (`pose`: walk phase, arms, hop, lean). Kinds: fur, ears, scrap metal, and the Sukuna copy. Contacts are exact because its path is built from the hero's tracked hand and foot at the hit frame; no spacing solver needed.
+- `Bear.pieces(planes)`: cuts the whole toy into closed chunks. `fly(...)`: throws anything ballistically, with bounces, and keys only the frames it moves.
+- `skin_points(n)`: spread-out points on the hero's skin with their bone, for things that grow on him (`K.attach` before `H.drive`).
+- His ear is its own island in the head mesh, so it can be split off and hidden.
+- Small opponents: don't fit the whole path into a wide shot (the hero gets tiny); frame the hero plus the contact point and let the toy leap in from outside the frame.

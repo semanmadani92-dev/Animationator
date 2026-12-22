@@ -291,7 +291,8 @@ class Bear:
             for sx in (-1, 1): self.ball(self.body, (sx * 0.024, -0.062, 0.24), (0.027, 0.011, 0.018), RIBBON, 0)
         # the wailing mouth (1048-A and the new one): a dark hole that opens
         if kind in ("ears", "suk"):
-            self.mouth = self.ball(self.head, (0, -0.0915, 0.036), (0.013, 0.004, 0.011), K.pbr(name + "Mouth", (0.03, 0.002, 0.002), 0.4), 0)
+            self.mouth = self.ball(self.head, (0, -0.0895, 0.028), (0.012, 0.004, 0.009), K.pbr(name + "Mouth", (0.03, 0.002, 0.002), 0.4), 0)
+            self.ball(self.head, (0, -0.091, 0.055), (0.013, 0.008, 0.009), BLACKM, 0)          # a teddy's button nose, so the hole under it reads as a mouth
             for part, n, c, rad, s in ((self.body, 46, (0, 0, 0.165), (0.088, 0.08, 0.1), 0.95), (self.head, 40, (0, 0, 0.06), (0.082, 0.077, 0.078), 0.85),
                                        *((p, 9, (0, 0, -0.045), (0.036, 0.04, 0.055), 0.65) for p in self.legs), *((p, 10, (0, 0, -0.052), (0.03, 0.03, 0.062), 0.65) for p in self.arms)):
                 self.coat(part, n, Vector(c), rad, s)
@@ -343,11 +344,12 @@ class Bear:
             o.matrix_basis = Matrix.Translation(c + Vector((d.x * rad[0], d.y * rad[1], d.z * rad[2]))) @ q @ Matrix.Diagonal((s * self.r.uniform(0.02, 0.055), s * self.r.uniform(0.015, 0.04), 0.004, 1))
             self.meshes.append(o)
 
-    def pose(self, t, loc, yaw, walk=0.0, amp=0.45, arms=None, head=(0, 0, 0), lean=0.0, roll=0.0, hop=0.0, vis=True, squash=0.0):
+    def pose(self, t, loc, yaw, walk=0.0, amp=0.45, arms=None, head=(0, 0, 0), lean=0.0, roll=0.0, hop=0.0, squash=0.0, tumble=0.0):
         """walk: phase in radians; amp 0 = standing. arms: ((forward, out), (forward, out)) in radians. head: (pitch, yaw, tilt)"""
         w = walk
         self.root.location = loc; self.root.rotation_euler = (0, 0, yaw)
-        self.body.location = (0, 0, hop + abs(math.cos(w)) * 0.012 * (amp > 0)); self.body.rotation_euler = (lean, roll + math.sin(w) * 0.12 * (amp > 0), 0)
+        a, b, m = lean, lean + tumble, 0.2                # a tumble turns about its middle, not its feet
+        self.body.location = (0, m * (math.sin(b) - math.sin(a)), hop + abs(math.cos(w)) * 0.012 * (amp > 0) + m * (math.cos(a) - math.cos(b))); self.body.rotation_euler = (b, roll + math.sin(w) * 0.12 * (amp > 0), 0)
         self.body.scale = (1 + squash * 0.5, 1 + squash * 0.5, 1 - squash)
         self.legs[0].rotation_euler = (math.sin(w) * amp, 0, 0); self.legs[1].rotation_euler = (-math.sin(w) * amp, 0, 0)
         if arms is None: arms = ((-math.sin(w) * 0.6 * amp, 0.25), (math.sin(w) * 0.6 * amp, 0.25))
@@ -604,7 +606,7 @@ for t in range(END + 1):
     tgt = Vector((-1, 0.0, 0)) if not BLOCK < t < WALL else Vector((-0.5, -1, 0))
     w, mv = FC[t]
     C_.pose(t, CP[t], K.face(tgt.x, tgt.y), w, 0.0 if air else 0.6 * mv, ((1.9 * a + 0.5 * (1 - a) + jerk, 0.5), (1.9 * a + 0.5 * (1 - a) - jerk, 0.5)),
-            (-0.35 * a - 0.2 * crouch, jerk, jerk), lean=0.55 * a + 0.25 * crouch + CR[t] , squash=0.25 * clamp(crouch))
+            (-0.35 * a - 0.2 * crouch, jerk, jerk), lean=0.55 * a + 0.25 * crouch, tumble=CR[t], squash=0.25 * clamp(crouch))
 C_.visible([(C_WAKE, CUT_C - 1)])
 CMID = {t: CP[t] + MIDB for t in CP}
 
@@ -618,7 +620,7 @@ for i, (o, c) in enumerate(C_.pieces([(Vector((0, 0, 0.165)), Vector((1, 0, 0.12
 RA = Matrix.Rotation(YA[SHRED], 3, "Z")
 pl = [(Vector((0, 0, 0.17)), Vector((0.35, 0, 1)).normalized()), (Vector((0, 0, 0.25)), Vector((-0.4, 0, 1)).normalized()), (Vector((0, 0, 0.12)), Vector((1, 0, 0.25)).normalized())]
 for i, (o, c) in enumerate(A_.pieces(pl)):
-    p = AP[SHRED] + RA @ c; v = Vector((rng.uniform(2.3, 3.4), rng.uniform(-0.4, 0.3), rng.uniform(1.5, 3.0)))
+    p = AP[SHRED] + RA @ c; v = Vector((rng.uniform(1.5, 2.4), rng.uniform(-0.4, 0.3), rng.uniform(1.5, 3.0)))
     TRK[f"Achunk{i}"] = fly(o, p, v, SHRED + 4, 0.04, (0, 0, YA[SHRED]), [rng.uniform(-9, 9) for _ in range(3)])
 for i in range(46):
     o = new_obj(f"RainEar{i}", EAR); d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
@@ -734,7 +736,7 @@ def override(i, t, u, loc, look):
     if kind == "cut": return fk.fit(pool(t, lambda k: spts(k) + [CUT_P + Vector((0.3, 0, 0)), Vector((-0.6, 0, 0.3))]), lens, 0.5 - 0.25 * u, 0.0)
     if kind == "turn": return SH[t] + Vector((1.0 - 0.3 * ul, -0.85 + 0.12 * ul, -0.12)), SH[t] + Vector((0.02, 0, -0.03))
     if kind == "flurry": return fk.fit(pool(t, lambda k: spts(k) + bpts(AP)(k)), lens, -0.55 + 0.2 * u, 0.1, mx=0.8)
-    if kind == "shred": c = AP[t] + Vector((0.6, 0, 0.42)); return c + Vector((-0.9 + 0.75 * ul, -1.75, 0.05 + 0.1 * ul)), c - ZV * 0.12 * ul
+    if kind == "shred": c = AP[t] + Vector((0.12 + 0.35 * ul, 0, 0.42)); return c + Vector((-0.75 + 0.6 * ul, -1.95, 0.05 + 0.1 * ul)), c - ZV * 0.12 * ul
     if kind == "wave": c = WATCH + ZV * 0.21; return c + Vector((0.0 - 0.75 * ul, -1.0 + 0.1 * ul, 0.04)), c
     if kind == "gone": return fk.fit(pool(t, lambda k: spts(k) + [WATCH, WATCH + TOP]), lens, 0.1 - 0.15 * u, 0.1, mx=0.8)
     if kind == "touch": return SH[t] + Vector((0.8 - 0.5 * ul, -0.95 + 0.12 * ul, -0.02)), SH[t] + Vector((0.02, 0, -0.03))
@@ -768,7 +770,7 @@ FX += [fx("sfx100/plop_01.ogg", BURST + 14 + 3 * k, 0.05, 1.3, 0.15 * (-1) ** k,
 FX += [fx(f"swish/swishes/swish-{1 + (i * 5) % 13}.wav", f, 0.17, 1.6, 0.1) for i, f in enumerate(FL + [CUT_C - 3, BURST - 3, BURST - 1])]
 FX += [fx("sfx100/metal_03.ogg", f + FLY, 0.06, 1.9, 0.2, 3) for f in FL]
 beat = lambda name, hit, who, push: {"name": name, "hit": hit, "who": who, "bone": "RightHand", "push": push}
-LINES = [{"file": "s1.wav", "frame": 98, "gain": 0.4}, {"file": "s2.wav", "frame": 354, "gain": 0.4}, {"file": "s3.wav", "frame": TURN_L + 4, "gain": 0.4}, {"file": "s4.wav", "frame": TOUCH + 12, "gain": 0.4}]
+LINES = [{"file": "s1.wav", "frame": 98, "gain": 0.4}, {"file": "s2.wav", "frame": 338, "gain": 0.4}, {"file": "s3.wav", "frame": TURN_L + 4, "gain": 0.4}, {"file": "s4.wav", "frame": TOUCH + 12, "gain": 0.4}]
 json.dump({"end": END, "fps": 30, "fly": FLY, "charge": 30, "finisher": "shred",
            "beats": [beat("block", BLOCK, "M", 0.1), beat("kick", KICK, "H", 0.4), beat("shred", SHRED, "H", 0.4), beat("shred2", SHRED + 7, "H", 0.1)],
            "walks": [{"a": 0, "b": HUG0, "who": "M"}, {"a": DANCE1, "b": TOUR1, "who": "M"}], "fx": FX, "lines": LINES}, open(os.path.join(OUT, "beats.json"), "w"), indent=1)
