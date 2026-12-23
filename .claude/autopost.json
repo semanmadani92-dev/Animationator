@@ -1,7 +1,7 @@
 {
-  "next": "episode",
-  "scp": "1048",
-  "fighter": "Sukuna",
+  "next": "fight",
+  "scp": "178",
+  "fighter": "Gojo",
   "posted": [
     {
       "date": "2026-12-13",
@@ -62,6 +62,12 @@
       "title": "Sukuna vs SCP-1048: It Only Wanted A Hug... 🧸 #shorts",
       "video_url": "https://www.youtube.com/watch?v=HWERvRR2hs4",
       "publish_at": "2026-12-23T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-24",
+      "title": "I Put On Old 3D Glasses... The Room Wasn't Empty 😨 | SCP-178 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=paTk9nT9L2M",
+      "publish_at": "2026-12-24T19:30:00+01:00"
     }
   ],
   "requests": {
@@ -92,7 +98,8 @@
     "UgxXIgcjXtZwbm3TDxt4AaABAg",
     "Ugwnx6o9GJN4UAsGtcB4AaABAg",
     "Ugx1UTsxce7aIL4GEsp4AaABAg",
-    "UgwYz-v6ARwz7Aw-OWF4AaABAg"
+    "UgwYz-v6ARwz7Aw-OWF4AaABAg",
+    "UgzGR5547aYhosnb9ct4AaABAg"
   ],
   "skipped": [
     "UgzNsFpW_M00kU7rgml4AaABAg"
