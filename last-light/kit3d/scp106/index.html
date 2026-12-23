@@ -1,0 +1,165 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-106 "the Old Man", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Hook format: the first and last shots are the same (D-4172 against a rotting wall, the Old Man leaning out of it behind him), so it loops.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050505); scene.fog = new THREE.FogExp2(0x060606, .05);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .03, 60);
+let seed = 106; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const hsh = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+// black, wet rot: a jagged blob that can grow (scale) on a wall or the floor
+const gooMat = new THREE.MeshPhongMaterial({ color: 0x050403, shininess: 140, specular: 0x4a4038, polygonOffset: true, polygonOffsetFactor: -4 });
+function blob(r, sd) { const s = new THREE.Shape(), n = 40; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, k = r * (.8 + .18 * Math.sin(a * 3 + sd) + .12 * Math.sin(a * 7 + sd * 2) + .1 * hsh(sd + i % n)); i ? s.lineTo(Math.cos(a) * k, Math.sin(a) * k) : s.moveTo(k, 0); }
+  return new THREE.Mesh(new THREE.ShapeGeometry(s), gooMat); }
+function steelRoom(parent, w, d, h, col) {
+  const g = new THREE.PlaneGeometry(w, d, 8, 8).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const k = .75 + R() * .25; for (let j = 0; j < 3; j++) c.set([.17 * k, .18 * k, .2 * k], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  put(parent, new THREE.Mesh(g, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 40, specular: 0x556070 })));
+  for (const [x, z, ry, len] of [[0, -d / 2, 0, w], [-w / 2, 0, Math.PI / 2, d], [w / 2, 0, -Math.PI / 2, d], [0, d / 2, Math.PI, w]]) {
+    const gr = new THREE.Group(); put(parent, gr, x, 0, z, ry);
+    for (let a = 0; a < len; a++) for (let b = 0; b < 3; b++) { const v = col * (.9 + R() * .15); const p = new THREE.Mesh(new THREE.BoxGeometry(.98, .98, .05), lam(new THREE.Color(v * .95, v, v * 1.08))); p.position.set(-len / 2 + .5 + a, .5 + b, 0); gr.add(p); }
+  }
+  put(parent, box(w, .1, d, 0x141518), 0, 3.05, 0);
+}
+
+// =========== A: the test chamber (D-4172 is the bait) ===========
+const A = new THREE.Group(); scene.add(A); steelRoom(A, 5, 5, 3, .3);
+const WALLZ = -2.475;
+const wallStain = blob(.6, 3); wallStain.position.set(.75, 1.35, WALLZ + .03); A.add(wallStain);
+put(A, box(1.0, 2.1, .08, 0x4a4f55), 2.46, 1.05, .9, Math.PI / 2);                       // the door he is pushed through
+put(A, box(1.6, .9, .08, 0x2a2c30), -2.46, 1.7, -.6, Math.PI / 2);                       // observation window
+put(A, new THREE.Mesh(new THREE.PlaneGeometry(1.4, .72), new THREE.MeshPhongMaterial({ color: 0x5a7a90, transparent: true, opacity: .35, shininess: 120 })), -2.41, 1.7, -.6, Math.PI / 2);
+put(A, sign(['RECONTAINMENT', 'CHAMBER 3'], 1.1, .36, '#d8c23a', '#151515', 'bold 46px Inter, Arial'), -1.3, 2.3, WALLZ + .02);
+const mic = new THREE.Group(); mic.add(box(.03, 1.4, .03, 0x222222)); { const h = box(.07, .14, .07, 0x111111); h.position.y = .75; mic.add(h); } put(A, mic, -1.2, .7, -.4);
+const topA = new THREE.PointLight(0xdfe8ff, 6, 10, 1.2); topA.position.set(0, 2.85, 0); A.add(topA); put(A, box(.8, .05, .2, 0xe8eef8), 0, 2.98, 0);
+const redA = new THREE.PointLight(0xff2010, 0, 9, 1.2); A.add(redA);
+const beaconA = put(A, new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .14, 10), new THREE.MeshBasicMaterial({ color: 0x401010 })), 1.6, 2.9, WALLZ + .12);
+const hemiA = new THREE.HemisphereLight(0x8a94a8, 0x1c1a18, .9); scene.add(hemiA);
+
+// =========== C: his cell + the corridor outside it (x + 10) ===========
+const C = new THREE.Group(); C.position.x = 10; scene.add(C); steelRoom(C, 5, 5, 3, .26);
+{ const g = new THREE.PlaneGeometry(5, 5, 6, 6); g.rotateX(-Math.PI / 2); put(C, new THREE.Mesh(g, lam(0x2b2d31)), 0, .001, 5); }       // corridor floor
+put(C, box(5, 3, .1, 0x3a3d42), 0, 1.5, 7.5); for (const x of [-2.5, 2.5]) put(C, box(.1, 3, 5, 0x34373c), x, 1.5, 5);
+const door = put(C, box(1.2, 2.2, .14, 0x5a6068), 0, 1.1, 2.5);
+put(C, sign(['SCP-106', 'DO NOT TOUCH'], 1.0, .34, '#d8c23a', '#151515', 'bold 48px Inter, Arial'), 1.3, 2.2, 2.58);
+const doorStain = blob(.55, 9); doorStain.position.set(0, 1.0, 2.58); C.add(doorStain);
+const doorStainIn = blob(.5, 13); doorStainIn.position.set(0, 1.0, 2.42); doorStainIn.rotation.y = Math.PI; C.add(doorStainIn);
+const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.0, 10), new THREE.MeshPhongMaterial({ color: 0x8a9098, shininess: 90, flatShading: true }));
+pipe.position.set(.03, 1.5, .62); C.add(pipe);
+const pipeRot = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, 1.6, 10), gooMat); pipeRot.position.set(.03, 1.42, .62); C.add(pipeRot);   // a steel pipe floor to ceiling, right where his left hand lands
+const puddle = blob(.7, 21); puddle.rotation.x = -Math.PI / 2; puddle.position.set(.55, .004, 4.6); C.add(puddle);
+const trail = []; for (let i = 0; i < 9; i++) { const b = blob(.12, 40 + i * 3); b.rotation.x = -Math.PI / 2; b.position.set(.4 - i * .25 + (i % 2) * .12, .005, 4.9 + i * .22); C.add(b); trail.push(b); }
+const topC = new THREE.PointLight(0xdfe8ff, 8, 10, 1.2); topC.position.set(0, 2.85, 1.0); C.add(topC);
+const rimC = new THREE.SpotLight(0xa8c0ff, 30, 12, .6, .5, 1.2); rimC.position.set(-1.8, 2.6, -1.5); C.add(rimC); C.add(rimC.target);
+const topC2 = new THREE.PointLight(0xdfe8ff, 9, 8, 1.2); topC2.position.set(0, 2.8, 5); C.add(topC2);
+const redC = new THREE.PointLight(0xff2010, 0, 9, 1.2); redC.position.set(1.5, 2.6, 4.2); C.add(redC);
+const beaconC = put(C, new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .14, 10), new THREE.MeshBasicMaterial({ color: 0x401010 })), 1.5, 2.8, 2.66);
+
+// =========== people ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }); scene.add(shadowy(me.root));
+const guard = makeHuman(lib, { suit: 0x2a3340, skin: 0xc89a7c, boots: 0x111111, number: '', cap: 0x1a1d22 }); scene.add(shadowy(guard.root));
+const doc = makeHuman(lib, { suit: 0xe6e6e0, skin: 0xc89a7c, boots: 0x333333, number: '' }); scene.add(shadowy(doc.root));
+// the Old Man: rotten dark skin, wet, hunched; pale eyes and a grin
+const old = makeHuman(lib, { suit: 0x2a241c, skin: 0x5a4c3c, boots: 0x0c0a08, number: '', face: false });
+old.root.traverse(n => { if (n.isSkinnedMesh) n.material = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70, specular: 0x3a3026 }); });
+{ const hc = old.head.getCenter(V(0, 0, 0)), hs = old.head.getSize(V(0, 0, 0)), z = old.head.max.z + .004;
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(hs.x * .07, 8), new THREE.MeshBasicMaterial({ color: 0xd8cfa8 })); e.position.set(hc.x + sx * hs.x * .17, hc.y + hs.y * .03, z - .012); old.root.add(e); old.bone('Head').attach(e); }
+  const grin = new THREE.Mesh(new THREE.PlaneGeometry(hs.x * .42, hs.y * .06), new THREE.MeshBasicMaterial({ color: 0xcfc6a0 })); grin.position.set(hc.x, hc.y - hs.y * .2, z - .02); old.root.add(grin); old.bone('Head').attach(grin); }
+old.root.scale.set(1.04, 1.1, 1.04); scene.add(shadowy(old.root));
+const drips = []; for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.02, .07, .02), gooMat); scene.add(m); drips.push(m); }
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('08').end, touchT = W_('02', /touches/i), decT = W_('02', /decays/i), steelT = W_('03', /steel/i), grabT = W_('04', /grabs/i), sinkT = W_('04', /sinks/i),
+        redT = W_('05', /red/i), outT = W_('05', /out/i), baitT = W_('06', /bait/i), screamT = W_('07', /screamed/i), wallT = W_('08', /wall/i), behindT = W_('08', /behind/i);
+  const open1 = t < L('02').start, end8 = t >= wallT - .35, loopShot = open1 || end8;
+  const inCell = !loopShot && t < L('06').start, red = t >= redT || open1;
+  // ---- the Old Man
+  let oPos = V(0, 0, 0), oRot = 0, oSegs = [{ clip: 'Zombie_Idle_Loop', t0: -9 }], oVis = true, oPar = A;
+  const emerge = open1 ? 1 : end8 ? clamp((t - wallT + .2) / (behindT + .3 - wallT)) : 0;
+  if (loopShot) { oPos = V(.75, 0, lerp(-3.05, -2.2, ease(emerge))); oRot = -.35; oSegs = [{ clip: 'Zombie_Idle_Loop', t0: -9 }]; }
+  else if (t < L('03').start) { oPar = C; oPos = V(-.15, 0, .05); oSegs = [{ clip: 'Zombie_Idle_Loop', t0: -9 }, { clip: 'Interact', t0: touchT - .5, hold: true }]; }
+  else if (t < L('04').start) { oPar = C; const k = clamp((t - L('03').start + .2) / (L('03').end - L('03').start + .6)); oPos = V(0, 0, lerp(1.2, 3.6, k)); oSegs = [{ clip: 'Zombie_Walk_Fwd_Loop', t0: L('03').start - 1 }]; }
+  else if (t < L('05').start) { oPar = C; oPos = V(-.05, 0, 4.15); oRot = .9; oSegs = [{ clip: 'Zombie_Walk_Fwd_Loop', t0: L('04').start - 1 }, { clip: 'Interact', t0: grabT - .4, hold: true }]; }
+  else oVis = false;
+  old.root.visible = oVis; oPar.add(old.root); old.root.position.copy(oPos); old.root.rotation.y = oRot; pose(old, oSegs, t); old.root.updateMatrixWorld(true);
+  // ---- D-4172
+  let meSegs = [{ clip: 'Idle_Loop', t0: -9 }], mePos = V(.1, 0, -1.85), meRot = 0, fear = .5, tears = 0, flinch = 0, meVis = !inCell;
+  if (loopShot) { fear = 1; tears = end8 ? .7 : .4; flinch = end8 ? .4 * clamp((t - behindT) * 3) : 0; }
+  else if (t < L('07').start) { const k = clamp((t - L('06').start + .1) / (baitT + .4 - L('06').start)); const a = V(1.9, 0, .9), b = V(.1, 0, -1.85);
+    mePos = a.clone().lerp(b, k); meRot = k < 1 ? Math.atan2(b.x - a.x, b.z - a.z) : 0; if (k >= 1) meRot = 0; meSegs = k < 1 ? [{ clip: 'Walk_Formal_Loop', t0: L('06').start }] : [{ clip: 'Idle_Loop', t0: -9 }]; fear = .7; }
+  else if (t < L('08').start) { fear = t > screamT - .2 ? 1 : .8; tears = .5; flinch = t > screamT - .2 ? .25 + .1 * Math.sin(t * 20) : 0; }
+  else { fear = .9; tears = .6; }
+  me.root.visible = meVis; me.root.position.copy(mePos); me.root.rotation.y = meRot; pose(me, meSegs, t);
+  setFear(me, fear, t, tears); bodyFear(me, fear, t, flinch); me.root.updateMatrixWorld(true);
+  const hp = me.bone('Head').getWorldPosition(V(0, 0, 0));
+  // ---- the guard he grabs (sinks into the floor), the researcher behind the glass
+  const gOn = !loopShot && S(L('04').start, L('05').start), sink = clamp((t - sinkT + .1) / 1.7);
+  guard.root.visible = gOn; C.add(guard.root); guard.root.position.set(.55, -1.95 * ease(sink), 4.6); guard.root.rotation.y = -2.2;
+  pose(guard, [{ clip: 'Idle_Loop', t0: -9 }, { clip: 'Hit_Chest', t0: grabT - .1, hold: true }, { clip: 'Spell_Simple_Idle_Loop', t0: sinkT - .1 }], t); setFear(guard, gOn ? clamp((t - grabT) * 3) : 0, t); guard.root.updateMatrixWorld(true);
+  doc.root.visible = !inCell && !loopShot; doc.root.position.set(-3.0, 0, -.6); doc.root.rotation.y = Math.PI / 2; pose(doc, [{ clip: 'Idle_TalkingPhone_Loop', t0: -9 }], t); setFear(doc, .4, t);
+  // ---- rot: the pipe he touches, the door he walks through, the floor, the wall behind D-4172
+  const rotP = clamp((t - touchT) / (decT - touchT + .6)) * (t < L('03').start ? 1 : 1);
+  pipe.material.color.setRGB(lerp(.54, .06, rotP), lerp(.56, .045, rotP), lerp(.6, .03, rotP)); pipe.scale.set(1 - .3 * rotP, 1, 1 - .3 * rotP); pipeRot.scale.setScalar(Math.max(.01, rotP));
+  const thr = clamp((t - L('03').start - .3) / 1.4); doorStain.scale.setScalar(Math.max(.01, thr)); doorStainIn.scale.setScalar(Math.max(.01, thr));
+  door.material.color.setRGB(lerp(.35, .2, thr), lerp(.38, .17, thr), lerp(.41, .14, thr));
+  puddle.scale.setScalar(Math.max(.01, clamp((t - grabT + .3) / 1.0)) * (1 + .1 * Math.sin(t * 3)));
+  trail.forEach((b, i) => b.visible = t > L('05').start - .2 + 0 * i);
+  wallStain.scale.setScalar(loopShot ? 1 + .03 * Math.sin(t * 2) : Math.max(.01, clamp((t - L('08').start) / (wallT - L('08').start)) * .9));
+  wallStain.visible = loopShot || t >= L('08').start;
+  // goo dripping off his hands
+  drips.forEach((m, i) => { m.visible = oVis && !loopShot; if (!m.visible) return; const hnd = old.bone(i % 2 ? 'hand_l' : 'hand_r').getWorldPosition(V(0, 0, 0)), ph = (hsh(i) + t * .9) % 1;
+    m.position.set(hnd.x + (hsh(i + 4) - .5) * .06, hnd.y - ph * hnd.y, hnd.z + (hsh(i + 8) - .5) * .06); m.scale.y = 1 + ph; });
+  // ---- lights: cold, then the alarm (rotating red)
+  const rot = t * 5, rp = .5 + .5 * Math.sin(rot);
+  topA.intensity = red ? 2.6 : 6; redA.intensity = red ? 5 + 5 * rp : 0; redA.position.set(1.6 + Math.cos(rot) * .6, 2.5, WALLZ + .6 + Math.sin(rot) * .6);
+  beaconA.material.color.setRGB(red ? .5 + .5 * rp : .25, .05, .05);
+  topC.intensity = red ? .6 : 8; topC2.intensity = red ? .8 : 9; rimC.target.position.set(0, 1, 3); rimC.position.set(-1.8, 2.6, t < L('03').start ? -1.5 : 6.5); redC.intensity = red ? 3 + 4 * rp : 0; beaconC.material.color.setRGB(red ? .5 + .5 * rp : .25, .05, .05);
+  hemiA.intensity = red ? .45 : .9;
+  if (S(redT - .3, redT)) { topC.intensity = topC2.intensity = Math.sin(t * 60) > 0 ? 5 : .2; }
+  // ---- camera (always moving)
+  let pos, look, fov = 50, burn = 0, shake = 0;
+  const c = C.position;
+  if (loopShot) { const k = open1 ? t / L('02').start : clamp((t - wallT + .35) / 2.5); pos = V(lerp(-.45, -.35, k), 1.5, lerp(.35, .2, k)); look = V(.4, 1.45, -2.1); fov = 40; shake = .002; }
+  else if (t < L('03').start) { const k = prog('02'); pos = c.clone().add(V(lerp(1.5, 1.0, k), lerp(1.7, 1.45, k), lerp(1.9, 1.6, k))); look = c.clone().add(V(-.1, lerp(1.4, 1.1, k), .3)); fov = 52; }
+  else if (t < L('04').start) { const k = prog('03'); pos = c.clone().add(V(lerp(1.9, 1.5, k), 1.35, lerp(5.2, 4.9, k))); look = c.clone().add(V(0, 1.1, 2.6)); fov = 50; }
+  else if (t < L('05').start) { const k = prog('04'); pos = c.clone().add(V(lerp(.9, .6, k), lerp(1.45, 1.2, k), lerp(6.9, 6.6, k))); look = c.clone().add(V(.25, lerp(1.1, .6, k), 4.4)); fov = 46; shake = t > sinkT ? .003 : 0; }
+  else if (t < L('06').start) { const k = prog('05'); pos = c.clone().add(V(lerp(-1.6, -1.2, k), 1.8, lerp(6.8, 6.4, k))); look = c.clone().add(V(.3, lerp(.4, 1.2, k), 3.4)); fov = 54; shake = t > outT ? .004 * Math.exp(-(t - outT) * 2) : 0; }
+  else if (t < L('07').start) { const k = prog('06'); pos = V(lerp(-.6, -.3, k), lerp(1.9, 1.75, k), lerp(2.1, 1.6, k)); look = V(lerp(1.7, .1, k), 1.0, lerp(.7, -1.6, k)); fov = 54; }
+  else if (t < L('08').start) { const k = prog('07'); pos = hp.clone().add(V(-.05, .02, lerp(.85, .55, k))); look = hp.clone().add(V(0, -.04, 0)); fov = 44; shake = t > screamT - .2 ? .008 : .002; burn = .2; }
+  else { const k = clamp((t - L('08').start) / (wallT - .35 - L('08').start)); pos = V(lerp(-.05, -.45, k), lerp(1.6, 1.5, k), lerp(-1.0, .35, k)); look = V(lerp(.1, .4, k), lerp(1.55, 1.45, k), -2.1); fov = lerp(46, 40, k); }
+  pos.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---- HUD
+  let hud = '', over = '';
+  if (S(L('02').start, L('03').start)) hud = title('SCP-106', 'KETER') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060');
+  else if (S(L('03').start, L('04').start)) hud = T('DOOR INTEGRITY', 80, 330, 26, .7, 300, 8) + T(Math.max(0, 100 - Math.round(thr * 100)) + '%', 80, 410, 64, 1, 200, 8, 'start', '#ffb060');
+  else if (S(sinkT, L('05').start)) hud = T('PERSONNEL', 80, 330, 26, .7, 300, 8) + T('LOST', 80, 400, 52, blink(t), 300, 8, 'start', '#ff8080');
+  else if (S(redT, L('06').start)) hud = T('CONTAINMENT', 80, 330, 26, .7, 300, 8) + T('BREACH', 80, 400, 52, blink(t), 300, 8, 'start', '#ff8080');
+  else if (S(L('06').start, L('07').start)) hud = T('RECONTAINMENT', 80, 330, 26, .7, 300, 8) + T('BAIT: D-4172', 80, 395, 44, 1, 300, 8, 'start', '#ffb060');
+  else if (S(behindT - .2, tEnd)) hud = T('SCP-106 LOCATION', 80, 330, 26, .7, 300, 8) + T('BEHIND YOU', 80, 400, 52, blink(t), 300, 8, 'start', '#ff8080');
+  if (S(L('01').start - .05, L('01').start + .12) || S(redT, redT + .1)) over += `<rect width="${W}" height="${H}" fill="#fff" opacity=".3"/>`;
+  if (red) over += `<rect width="${W}" height="${H}" fill="#ff1a10" opacity="${.05 + .05 * rp}"/>`;
+  if (t >= tEnd + .1) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".45"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>

@@ -1,0 +1,248 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-035 "Possessive Mask", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Hook format: the first and last shots are the same (the guard wearing the mask, reaching for D-4172's face), so it loops.
+// Lines 05m, 06m and 08m are the mask talking: pale italic captions.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030303); scene.fog = new THREE.FogExp2(0x040404, .05);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .03, 60);
+let seed = 35; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const SLUDGE = new THREE.MeshPhongMaterial({ color: 0x040404, specular: 0x777777, shininess: 120 });
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function sign(lines, w, h, bg, fg, font, basic = false) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k, k * .99, k * .96], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x6c6e70) => put(parent, box(w, h, .12, c), x, y, z, ry);
+
+// =========== the mask: half an ellipsoid of porcelain, eye holes, brows, a mouth that bends from a smile (e=1) to a frown (e=-1) ===========
+function makeMask(W, H, D) {
+  const g = new THREE.Group(), u = new THREE.Group(); u.scale.set(W, H, D); g.add(u);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(.5, 16, 12, 0, Math.PI, 0, Math.PI), new THREE.MeshPhongMaterial({ color: 0xeeeae0, specular: 0x999999, shininess: 90, flatShading: true, side: THREE.DoubleSide }));
+  u.add(shell);
+  const zAt = (x, y) => Math.sqrt(Math.max(.002, .25 - x * x - y * y)) + .012;
+  const black = new THREE.MeshBasicMaterial({ color: 0x050403 });
+  const eyes = [], brows = [], drips = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.CircleGeometry(.085, 10), black); e.scale.set(1.05, .42, 1); e.rotation.z = s * .18; e.position.set(s * .17, .08, zAt(s * .17, .08)); u.add(e); eyes.push(e);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.2, .03, .02), black); b.position.set(s * .17, .21, zAt(s * .17, .21)); b.userData.s = s; u.add(b); brows.push(b);
+    // black sludge running from the eye (in mask space, so it hangs straight down the face)
+    const run = new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0055, 1, 5), SLUDGE); run.geometry.translate(0, -.5, 0);
+    run.position.set(s * .17 * W, .05 * H, zAt(s * .17, .05) * D + .004); g.add(run);
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(.011, 6, 4), SLUDGE); g.add(drop); drips.push({ run, drop, s });
+  }
+  const mouth = new THREE.Group(); mouth.position.set(0, -.2, zAt(0, -.2)); u.add(mouth);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(.14, .02, 4, 14, Math.PI), black); lip.rotation.z = Math.PI; mouth.add(lip);   // a U: smiling
+  const cheek = new THREE.MeshBasicMaterial({ color: 0xc8c0b4 });
+  for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CircleGeometry(.05, 8), cheek); c.position.set(s * .26, -.07, zAt(s * .26, -.07)); u.add(c); }
+  return { root: g, mouth, brows, drips, W, H, D };
+}
+// e: 1 smiling .. -1 crying; talk 0..1 moves the mouth; ooze 0..1 how far the black runs down; t for the drops
+function setMask(m, e, talk, ooze, t) {
+  const sy = (Math.abs(e) < .12 ? .12 * Math.sign(e || 1) : e) * (1 - .45 * talk * Math.abs(Math.sin(t * 13)));
+  m.mouth.scale.set(1, sy, 1);
+  for (const b of m.brows) b.rotation.z = b.userData.s * (e < 0 ? .4 * -e : -.12 * e);
+  for (const d of m.drips) {
+    const L = ooze * m.H * (.42 + .1 * Math.sin(t * .7 + d.s)); d.run.visible = ooze > .01; d.run.scale.set(1, Math.max(.001, L), 1);
+    const ph = (t * .8 + (d.s > 0 ? .4 : 0)) % 1, fall = ph > .7 ? (ph - .7) / .3 : 0;
+    d.drop.visible = ooze > .3; d.drop.position.copy(d.run.position).add(V(0, -L - fall * fall * .5, .004)); d.drop.scale.setScalar(.7 + .6 * Math.min(1, ph / .7));
+  }
+}
+function wearMask(h) {  // put a mask on a mannequin's face (rest pose), riding the head bone
+  const hc = h.head.getCenter(V(0, 0, 0)), hs = h.head.getSize(V(0, 0, 0));
+  const m = makeMask(hs.x * .94, hs.y * .86, hs.z * .55); m.root.position.set(hc.x, hc.y + hs.y * .02, h.head.max.z + .028 - hs.z * .55 * .5);
+  h.root.updateMatrixWorld(true); h.root.add(m.root); h.bone('Head').attach(m.root); return m;
+}
+
+// =========== A: the SCP-035 containment room (origin). Back wall z=-4, door in the right wall (x=4, z .4..1.6) ===========
+const A = new THREE.Group(); scene.add(A);
+put(A, tiles(8, 8, .55), 0, 0, 0); put(A, box(8, .1, 8, 0x2a2c2e), 0, 3.05, 0);
+wall(A, 8, 3, 0, 1.5, -4, 0); wall(A, 8, 3, -4, 1.5, 0, Math.PI / 2, 0x646668);
+wall(A, 4.4, 3, 4, 1.5, -1.8, Math.PI / 2, 0x646668); wall(A, 2.4, 3, 4, 1.5, 2.8, Math.PI / 2, 0x646668); put(A, box(.12, .8, 1.2, 0x646668), 4, 2.6, 1.0);
+put(A, box(.16, 2.2, .1, 0x3a3c3e), 4, 1.1, .38); put(A, box(.16, 2.2, .1, 0x3a3c3e), 4, 1.1, 1.62);                  // door frame
+const doorL = new THREE.PointLight(0xd8e0ff, 0, 7, 1.2); doorL.position.set(5.6, 2.2, 1.0); A.add(doorL);                // corridor light behind the door
+put(A, tiles(3, 4, .3), 5.6, 0, 1.0); put(A, box(.12, 3, 4, 0x404244), 7, 1.5, 1.0);                                     // a bit of corridor outside
+put(A, sign(['SCP-035', 'DO NOT APPROACH THE CASE'], 1.6, .45, '#d8c23a', '#151515', 'bold 40px Inter, Arial'), 0, 2.45, -3.92);
+put(A, sign(['WARNING', 'CORROSIVE'], .7, .4, '#c83020', '#fff', 'bold 46px Inter, Arial'), -1.6, 1.6, -3.92);
+const PED = V(0, 0, -2.6);
+put(A, box(.72, 1.0, .72, 0x7c8084, { flatShading: true }), PED.x, .5, PED.z);                                          // steel pedestal
+const pit = []; for (let i = 0; i < 9; i++) { const p = new THREE.Mesh(new THREE.CircleGeometry(.035 + R() * .05, 7), SLUDGE); p.rotation.x = -Math.PI / 2; p.position.set(PED.x + (R() - .5) * .55, 1.003, PED.z + (R() - .5) * .55); A.add(p); pit.push(p); }   // corroded pits
+const runs = []; for (const [x, w] of [[-.22, .05], [.04, .03], [.19, .07]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(w, 1, .006), SLUDGE); r.geometry.translate(0, -.5, 0); r.position.set(PED.x + x, 1.0, PED.z + .363); A.add(r); runs.push(r);
+  const d = new THREE.Mesh(new THREE.SphereGeometry(w * .6, 6, 4), SLUDGE); r.add(d); d.position.set(0, -1, 0); d.scale.set(1, 1 / 1, 1); r.userData.d = d; }   // black running down the front
+put(A, box(.36, .05, .3, 0x5a0e14), PED.x, 1.03, PED.z);                                                                // velvet stand
+const caseG = new THREE.Group(); caseG.position.set(PED.x, 1.0, PED.z); A.add(caseG);
+const glassM = new THREE.MeshPhongMaterial({ color: 0xa8c8d8, transparent: true, opacity: .13, shininess: 150, side: THREE.DoubleSide, depthWrite: false });
+for (const [w, h, d, x, y, z] of [[.6, .55, .01, 0, .275, .3], [.6, .55, .01, 0, .275, -.3], [.01, .55, .6, .3, .275, 0], [.01, .55, .6, -.3, .275, 0]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glassM); p.position.set(x, y, z); caseG.add(p); }
+const lidHinge = new THREE.Group(); lidHinge.position.set(0, .55, -.3); caseG.add(lidHinge);
+const lid = new THREE.Mesh(new THREE.BoxGeometry(.62, .015, .62), glassM); lid.position.set(0, 0, .31); lidHinge.add(lid);
+for (const [x, z] of [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]]) { const e = box(.015, .56, .015, 0x9a9ea2); e.position.set(x, .275, z); caseG.add(e); }
+const trail = []; for (let i = 0; i < 16; i++) { const k = i / 15, p = new THREE.Mesh(new THREE.CircleGeometry(.05 + R() * .05, 7), SLUDGE); p.rotation.x = -Math.PI / 2;
+  p.position.set(lerp(.3, 4.2, k) + (R() - .5) * .1, .004, lerp(-2.3, 1.0, k) + (R() - .5) * .15); A.add(p); trail.push(p); }         // the drip trail out of the door
+const baton = put(A, box(.05, .05, .5, 0x111111), 3.2, .03, .6, .7);
+const smoke = []; for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.03, 5, 4), new THREE.MeshBasicMaterial({ color: 0x9a9890, transparent: true, opacity: .4, depthWrite: false })); A.add(s); smoke.push(s); }
+const tubes = []; for (const x of [-2, 0, 2]) { const l = new THREE.PointLight(0xe8f0ff, 0, 9, 1.2); l.position.set(x, 2.8, -.5); A.add(l); const f = put(A, box(1.2, .05, .18, 0xeef4ff), x, 2.98, -.5); tubes.push([l, f]); }
+const spot = new THREE.SpotLight(0xfff2e0, 20, 7, .32, .5, 1.2); spot.position.set(0, 2.9, -1.4); A.add(spot); spot.target.position.copy(PED).add(V(0, 1.2, 0)); A.add(spot.target);
+const alarm = new THREE.PointLight(0xff2010, 0, 10, 1.2); alarm.position.set(3.6, 2.6, -.4); A.add(alarm); const alarmBox = put(A, box(.2, .12, .12, 0x401010), 3.85, 2.6, -.4);
+const face = new THREE.SpotLight(0xffe8d8, 0, 4, .45, .6, 1.2); A.add(face); A.add(face.target);                         // a key light for faces
+const hemi = new THREE.HemisphereLight(0x9aa4b8, 0x201c18, .7); scene.add(hemi);
+
+// =========== B: a dim corridor for the old host (x + 14) ===========
+const B = new THREE.Group(); B.position.x = 14; scene.add(B);
+put(B, tiles(2.6, 16, .3), 0, 0, 0); put(B, box(2.6, .1, 16, 0x18191a), 0, 2.85, 0); wall(B, 16, 2.8, -1.3, 1.4, 0, Math.PI / 2, 0x3e4042); wall(B, 16, 2.8, 1.3, 1.4, 0, Math.PI / 2, 0x3e4042);
+const bl = []; for (const z of [-5, 0, 5]) { const l = new THREE.PointLight(0xc8d8b8, 7, 7, 1.2); l.position.set(0, 2.6, z); B.add(l); put(B, box(.5, .05, .2, 0xd8e8c8), 0, 2.78, z); bl.push(l); }
+const btrail = []; for (let i = 0; i < 22; i++) { const p = new THREE.Mesh(new THREE.CircleGeometry(.04 + R() * .05, 7), SLUDGE); p.rotation.x = -Math.PI / 2; p.position.set((R() - .5) * .3, .004, -7 + i * .5); B.add(p); btrail.push(p); }
+
+// =========== people ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }); scene.add(shadowy(me.root));
+const guard = makeHuman(lib, { suit: 0x1c2330, skin: 0x7a7e70, boots: 0x111111, number: 'SECURITY', face: false }); scene.add(shadowy(guard.root));
+const host = makeHuman(lib, { suit: 0x8a4a22, skin: 0x6e7060, boots: 0x262220, number: 'D-9341', face: false }); scene.add(shadowy(host.root));
+guard.headRest = guard.bone('Head').quaternion.clone(); host.headRest = host.bone('Head').quaternion.clone();
+const gMask = wearMask(guard), hMask = wearMask(host);
+for (const h of [guard, host]) { const hc = h.head.getCenter(V(0, 0, 0)), hs = h.head.getSize(V(0, 0, 0));        // short dark hair
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.5, 9, 6, 0, Math.PI * 2, 0, Math.PI * .4), lam(0x1a1612)); hair.scale.set(hs.x * 1.16, hs.y * 1.04, hs.z * 1.16); hair.position.set(hc.x, hc.y + hs.y * .05, hc.z - hs.z * .1); h.root.add(hair); h.bone('Head').attach(hair); }
+const caseMask = makeMask(gMask.W, gMask.H, gMask.D); caseMask.root.position.copy(PED).add(V(0, 1.25, -.02)); caseMask.root.rotation.x = -.08; A.add(caseMask.root);
+const mop = new THREE.Group(); { const s = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, 1, 6), lam(0x8a6a40)); s.geometry.translate(0, .5, 0); s.name = 'stick'; mop.add(s);
+  const hd = new THREE.Mesh(new THREE.BoxGeometry(.32, .07, .12), lam(0xb8b0a0)); hd.name = 'head'; mop.add(hd); } scene.add(shadowy(mop));
+const bucket = put(A, new THREE.Mesh(new THREE.CylinderGeometry(.17, .14, .3, 10), lam(0xd8b020)), -1.0, .15, -.9);
+function placeMop(hand, foot) { const s = mop.getObjectByName('stick'), hd = mop.getObjectByName('head'); const d = hand.clone().sub(foot);
+  s.position.copy(foot); s.scale.set(1, d.length() + .25, 1); s.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); hd.position.copy(foot).add(V(0, .035, 0)); hd.rotation.set(0, Math.atan2(d.x, d.z) + Math.PI / 2, 0); }
+
+const LOOP = { me: V(-.36, 0, -1.15), meRot: Math.PI / 2, g: V(.34, 0, -1.45), gRot: -1.2 }; window.LOOP = LOOP;
+const REACH = 1.05;   // how far into Interact the guard's reach is held
+
+function captionM(t) {
+  for (const id in TL.lines) {
+    const ws = ln(id).words, chunks = []; let cur = [];
+    ws.forEach((w, i) => { cur.push(w); if (cur.length === 3 || /[.!?,:]$/.test(w[0]) || i === ws.length - 1) { chunks.push(cur); cur = []; } });
+    for (let i = 0; i < chunks.length; i++) {
+      const a = chunks[i][0][1], b = i + 1 < chunks.length ? chunks[i + 1][0][1] : chunks[i][chunks[i].length - 1][2] + .35;
+      if (a <= t && t < b) {
+        const txt = chunks[i].map(w => w[0]).join(' ');
+        if (!id.endsWith('m')) return `<text x="540" y="1700" text-anchor="middle" font-family="Inter" font-weight="400" font-size="64" fill="#000" opacity=".6" filter="url(#soft)">${txt}</text>
+          <text x="540" y="1700" text-anchor="middle" font-family="Inter" font-weight="400" font-size="64" fill="#fff" letter-spacing="1">${txt}</text>`;
+        return `<text x="540" y="1700" text-anchor="middle" font-family="Inter" font-style="italic" font-weight="600" font-size="66" fill="#000" opacity=".7" filter="url(#soft)">"${txt}"</text>
+          <text x="540" y="1700" text-anchor="middle" font-family="Inter" font-style="italic" font-weight="600" font-size="66" fill="#f2e6cc" letter-spacing="2">"${txt}"</text>`;
+      }
+    }
+  }
+  return '';
+}
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('08m').end, porcT = W_('02', /porcelain/i), cryT = W_('02', /crying/i), meltT = W_('03', /melts/i), rotT = W_('04', /rots/i),
+        openT = W_('07', /open/i), goneT = W_('07', /guard/i), smileT = W_('08', /smiling/i), faceT = W_('08', /face/i);
+  const loopStart = L('08m').start - .35;
+  const open1 = t < L('02').start, endL = t >= loopStart, loopShot = open1 || endL;
+  const inB = !loopShot && S(L('04').start, L('05').start);
+  const after = t >= L('07').start || open1;                       // the case is open, the room lights are out
+  const talk = id => { const l = L(id); return S(l.start, l.end) ? 1 : 0; };
+  // ---- the mask in the case
+  caseMask.root.visible = !after;
+  const e = t < cryT - .15 ? 1 : t < L('03').start ? lerp(1, -1, clamp((t - cryT + .15) / .35)) : t < L('05').start ? -1 : lerp(-1, 1, clamp((t - L('05').start) / 1.2));
+  setMask(caseMask, e, talk('05m') + talk('06m'), t < L('03').start ? .25 : 1, t);
+  caseMask.root.rotation.y = .08 * Math.sin(t * .6);
+  lidHinge.rotation.x = after ? -1.3 : 0;
+  for (const r of runs) { r.scale.y = Math.max(.001, (t < L('03').start ? .25 : .25 + .7 * clamp((t - L('03').start) / 2.5)) * (.6 + .4 * Math.abs(Math.sin(r.position.x * 13)))); r.userData.d.scale.y = 1 / r.scale.y; }
+  const sm = S(meltT - .2, L('04').start) || (t > L('05').start && !after);
+  smoke.forEach((s, i) => { const ph = (t * .45 + i / 10) % 1; s.visible = sm && !inB; s.position.set(PED.x + Math.sin(i * 2.3) * .2, 1.02 + ph * .5, PED.z + Math.cos(i * 1.7) * .2); s.scale.setScalar(.5 + ph * 1.6); s.material.opacity = .35 * (1 - ph); });
+  trail.forEach((p, i) => { p.visible = after; }); baton.visible = after && !open1;
+  // ---- the guard (wears the mask from line 07 on)
+  const G_SHORT = LOOP.g.clone().add(LOOP.g.clone().sub(LOOP.me).setY(0).normalize().multiplyScalar(.3));   // stops a step short, then reaches in
+  let gVis = loopShot || t >= goneT + .3, gPos = LOOP.g.clone(), gRot = LOOP.gRot, gSegs = [{ clip: 'Interact', t0: t - REACH, hold: true }];
+  if (!loopShot && t >= L('08').start - .6) {                     // walks in through the door and across to D-4172
+    const k = clamp((t - L('08').start + .6) / (loopStart - L('08').start + .6));
+    const P0 = V(5.4, 0, 1.0), P1 = V(3.0, 0, .9), P2 = G_SHORT.clone();
+    gPos = k < .35 ? P0.clone().lerp(P1, k / .35) : P1.clone().lerp(P2, ease((k - .35) / .65));
+    gRot = k < .35 ? -Math.PI / 2 : lerp(-Math.PI / 2 - .35, LOOP.gRot, ease((k - .35) / .65));
+    gSegs = [{ clip: 'Zombie_Walk_Fwd_Loop', t0: -9 }];
+  } else if (!loopShot) gVis = false;
+  if (endL && !open1) { const k = clamp((t - loopStart) / .9); gPos = G_SHORT.clone().lerp(LOOP.g, ease(k)); gSegs = [{ clip: 'Zombie_Idle_Loop', t0: -9 }, { clip: 'Interact', t0: loopStart + .2, hold: true, speed: REACH / .9 }]; }
+  guard.bone('Head').quaternion.copy(guard.headRest); host.bone('Head').quaternion.copy(host.headRest);   // the sway and lift below are added each frame: start from rest
+  guard.root.visible = gVis; guard.root.position.copy(gPos); guard.root.rotation.y = gRot; pose(guard, gSegs, endL && !open1 ? Math.min(t, loopStart + 1.1) : t);
+  guard.bone('Head').rotation.z += .08 * Math.sin(t * .9);
+  if (!open1 && t >= L('08').start) { const k = ease(clamp((t - smileT + .5) / .7)) * (1 - ease(clamp((t - loopStart - .3) / .7))); guard.bone('Head').rotation.x += -.7 * k; }   // lifts its head: the mask looks at him
+  guard.root.updateMatrixWorld(true);
+  setMask(gMask, 1, talk('08m') + (open1 ? talk('01') * 0 : 0), 1, t);
+  // ---- the old host (line 04, corridor B)
+  host.root.visible = inB; B.add(host.root);
+  host.root.position.set(.05, 0, lerp(-3.0, -.2, prog('04'))); host.root.rotation.y = 0;
+  pose(host, [{ clip: 'Zombie_Walk_Fwd_Loop', t0: -9, speed: .8 }], t); host.bone('Head').rotation.z += .15 * Math.sin(t * 1.3); host.bone('Head').rotation.x += -.55; host.root.updateMatrixWorld(true);
+  setMask(hMask, -1, 0, 1, t);
+  // ---- D-4172
+  let mePos = V(0, 0, -1.35), meRot = Math.PI, meSegs = [{ clip: 'Farm_Watering', t0: -9 }], fear = .2, tears = 0, flinch = 0, mopping = true;
+  if (loopShot) { mePos = LOOP.me.clone(); meRot = LOOP.meRot; meSegs = [{ clip: 'Idle_Loop', t0: -9 }]; fear = 1; tears = .7; flinch = .08 * Math.sin(t * 19) + (endL ? .12 * clamp((t - loopStart) / .6) : 0); mopping = false; }
+  else if (t < L('05').start) { mePos = V(0, 0, -9); }
+  else if (t < L('05m').start) { fear = .15; }
+  else if (t < L('06m').start) { meSegs = [{ clip: 'Idle_Loop', t0: -9 }]; fear = .75; tears = .1; mopping = false; flinch = talk('05m') * .06; }
+  else if (t < L('07').start) { const k = clamp((t - L('06m').start) / (L('07').start - L('06m').start));
+    mePos = V(0, 0, lerp(-1.35, -2.0, ease(clamp(k * 2.2)))); meSegs = [{ clip: 'Walk_Loop', t0: -9, speed: .5 }, { clip: 'Interact', t0: L('06m').start + .55, hold: true, speed: .55 }, { clip: 'Idle_Loop', t0: L('06m').end + .25 }]; fear = .6; tears = .3; mopping = false; }
+  else { mePos = LOOP.me.clone(); meRot = lerp(Math.PI, LOOP.meRot, ease(clamp((t - L('08').start) / .8))); meSegs = [{ clip: 'Idle_Loop', t0: -9 }]; fear = .9; tears = .4; mopping = false; flinch = .05 * Math.sin(t * 21); }
+  me.root.visible = !inB; me.root.position.copy(mePos); me.root.rotation.y = meRot; pose(me, meSegs, t);
+  setFear(me, fear, t, tears); bodyFear(me, fear, t, flinch); me.root.updateMatrixWorld(true);
+  const hp = me.bone('Head').getWorldPosition(V(0, 0, 0)), hr = me.bone('hand_r').getWorldPosition(V(0, 0, 0));
+  mop.visible = !inB && !open1;
+  if (mopping) { const fwd = V(Math.sin(meRot), 0, Math.cos(meRot)), side = V(Math.cos(meRot), 0, -Math.sin(meRot)); placeMop(hr, mePos.clone().add(fwd.clone().multiplyScalar(.55)).add(side.multiplyScalar(.25 * Math.sin(t * 2.4)))); }
+  else placeMop(V(-.95, 1.25, -1.6), V(-1.15, .02, -1.25));                         // leaning where he dropped it
+  bucket.visible = true;
+  const mk = gMask.root.getWorldPosition(V(0, 0, 0)), gh = guard.bone('hand_l').getWorldPosition(V(0, 0, 0));
+  window._dbg = { me: hp.toArray().map(v => +v.toFixed(2)), mask: mk.toArray().map(v => +v.toFixed(2)), hand: gh.toArray().map(v => +v.toFixed(2)), d: +mk.distanceTo(hp).toFixed(2), dh: +gh.distanceTo(hp).toFixed(2) };
+  // ---- lights
+  const dark = after; const flick = S(L('07').start - .25, L('07').start) ? (Math.sin(t * 70) > 0 ? 1 : .1) : 1;
+  tubes.forEach(([l, f]) => { l.intensity = dark ? 0 : 3.2 * flick; f.material.color.setHex(dark ? 0x202224 : 0xeef4ff); });
+  const rp = .5 + .5 * Math.sin(t * 2.4);
+  alarm.intensity = dark ? 5 + 4 * rp : 0; alarmBox.material.color.setRGB(dark ? .4 + .5 * rp : .2, .04, .04);
+  doorL.intensity = dark ? 7 : 2; spot.intensity = dark ? 10 : 20; hemi.intensity = inB ? .6 : dark ? .7 : .75;
+  if (inB) { const hh = host.bone('Head').getWorldPosition(V(0, 0, 0)); face.intensity = 8; face.position.copy(hh).add(V(.3, .5, 1.3)); face.target.position.copy(hh); } else if (S(L('06').start, L('06m').start)) { face.intensity = 10; face.position.copy(hp).add(V(.5, .4, -.9)); face.target.position.copy(hp); }
+  else if (loopShot || t >= W_('08', /smiling/i) - .1) { face.intensity = 9; face.position.copy(hp).add(V(0, .3, 0)); face.target.position.copy(mk); }
+  else { face.intensity = t >= L('08').start ? 12 : 0; face.position.copy(mk).add(V(-.6, .8, -.55)); face.target.position.copy(mk); }
+  // ---- camera (always moving)
+  let pos, look, fov = 50, burn = 0, shake = 0; const cm = caseMask.root.getWorldPosition(V(0, 0, 0)), P = PED;
+  if (loopShot) { const k = open1 ? t / L('02').start : clamp((t - loopStart) / 2.5); const mf = V(Math.sin(LOOP.meRot), 0, Math.cos(LOOP.meRot)); pos = hp.clone().add(mf.multiplyScalar(lerp(.16, .22, k))).add(V(0, .03 + .01 * Math.sin(t * 5), 0)); look = mk.clone().add(V(0, -.07, 0)); fov = lerp(60, 55, k); burn = .18; shake = .003; }
+  else if (t < L('03').start) {
+    if (t < porcT - .1) { const u = prog('02'); pos = V(lerp(1.9, 1.2, u), lerp(1.75, 1.55, u), lerp(.4, -.6, u)); look = P.clone().add(V(0, 1.05, 0)); fov = 50; }
+    else { const u = clamp((t - porcT) / (L('03').start - porcT)); pos = cm.clone().add(V(lerp(.18, .1, u), lerp(.05, .03, u), lerp(.85, .6, u))); look = cm.clone(); fov = 36; } }
+  else if (t < L('04').start) {
+    if (t < meltT - .1) { const u = clamp((t - L('03').start) / (meltT - L('03').start)); pos = cm.clone().add(V(lerp(-.12, -.06, u), lerp(.0, -.04, u), lerp(.55, .42, u))); look = cm.clone().add(V(0, -.05, 0)); fov = 34; }
+    else { const u = clamp((t - meltT) / (L('04').start - meltT)); pos = P.clone().add(V(lerp(.32, .22, u), lerp(1.62, 1.5, u), lerp(.5, .42, u))); look = P.clone().add(V(0, 1.0, .05)); fov = 42; shake = .002; } }
+  else if (inB) { const hh = host.bone('Head').getWorldPosition(V(0, 0, 0)); const u = prog('04'); pos = hh.clone().add(V(lerp(.25, .15, u), lerp(-.05, .02, u), lerp(1.9, 1.3, u))); look = hh.clone().add(V(0, -.25, 0)); fov = 46; burn = t > rotT ? .12 : 0; }
+  else if (t < L('05m').start) { const u = prog('05'); pos = V(lerp(2.3, 2.0, u), lerp(1.55, 1.5, u), lerp(.6, .3, u)); look = V(-.2, .95, lerp(-1.7, -1.9, u)); fov = 50; }
+  else if (t < L('06').start) { const u = prog('05m'); pos = hp.clone().add(V(lerp(-.42, -.36, u), lerp(.08, .04, u), lerp(.35, .3, u))); look = cm.clone(); fov = lerp(30, 24, u); }
+  else if (t < L('06m').start) { const u = prog('06'); pos = hp.clone().add(V(lerp(.15, .1, u), .02, lerp(-.75, -.55, u))); look = hp.clone().add(V(0, -.04, 0)); fov = 44; burn = .1; shake = .002; }
+  else if (t < L('07').start) { const u = prog('06m'); pos = cm.clone().add(V(lerp(.42, .3, u), lerp(.06, .03, u), lerp(.5, .42, u))); look = cm.clone().add(V(0, -.01, 0)); fov = 36; shake = .001; }
+  else if (t < goneT - .1) { const u = clamp((t - L('07').start) / (goneT - L('07').start)); pos = V(lerp(1.5, 1.0, u), lerp(1.7, 1.55, u), lerp(-.4, -1.2, u)); look = P.clone().add(V(0, 1.1, 0)); fov = 46; }
+  else if (t < L('08').start) { const u = clamp((t - goneT) / (L('08').start - goneT)); pos = V(lerp(1.4, 1.6, u), lerp(1.2, 1.15, u), lerp(-1.4, -1.5, u)); look = V(4.0, lerp(.4, .9, u), 1.0); fov = 44; }
+  else if (t < smileT - .1) { const u = clamp((t - L('08').start) / (smileT - L('08').start)); pos = V(lerp(1.5, 1.4, u), 1.5, lerp(-1.4, -1.3, u)); look = mk.clone().add(V(0, -.4, 0)); fov = 46; }
+  else if (t < loopStart) { const u = clamp((t - smileT) / (loopStart - smileT)); const mf = V(Math.sin(meRot), 0, Math.cos(meRot)); pos = hp.clone().add(mf.multiplyScalar(lerp(.3, .16, u))).add(V(0, .03, 0)); look = mk.clone().add(V(0, -.07, 0)); fov = lerp(50, 60, u); burn = .12; shake = .003; }
+  pos.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---- HUD
+  let hud = '', over = '';
+  if (S(L('02').start, L('03').start)) hud = title('SCP-035', 'KETER') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060');
+  else if (S(L('03').start, L('04').start)) hud = T('SECRETION', 80, 330, 26, .7, 300, 8) + T('CORROSIVE', 80, 400, 52, 1, 300, 8, 'start', '#ff8080') + (t > meltT ? T('STEEL: 4 MM / HOUR', 80, 460, 30, blink(t), 300, 8, 'start', '#ffb060') : '');
+  else if (inB) hud = T('HOST  D-9341', 80, 330, 30, .85, 300, 8) + T(t > rotT ? 'DECEASED · 9 DAYS' : 'POSSESSED', 80, 400, 46, 1, 300, 8, 'start', '#ff8080') + (t > rotT ? T('STILL WALKING', 80, 460, 30, blink(t), 300, 8, 'start', '#ffb060') : '');
+  else if (S(L('06').start, L('06m').start)) hud = T('FILE  D-4172', 80, 330, 30, .85, 300, 8) + T('CHARGE: [REDACTED]', 80, 400, 40, 1, 300, 8, 'start', '#ff8080') + T('ACCESS: O5 ONLY', 80, 455, 24, .7, 300, 6);
+  else if (S(L('07').start, L('08').start)) hud = T('CASE 035', 80, 330, 26, .7, 300, 8) + T('OPEN', 80, 400, 52, blink(t), 300, 8, 'start', '#ff8080') + (t > goneT ? T('ON-DUTY GUARD: MISSING', 80, 460, 28, .9, 300, 6, 'start', '#ffb060') : '');
+  if (S(L('01').start - .05, L('01').start + .12) || S(cryT - .05, cryT + .08) || S(rotT - .04, rotT + .06) || S(smileT - .05, smileT + .08)) over += `<rect width="${W}" height="${H}" fill="#fff" opacity=".3"/>`;
+  if (dark) over += `<rect width="${W}" height="${H}" fill="#ff1a10" opacity="${.02 + .03 * rp}"/>`;
+  if (t >= tEnd + .15) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".5"/>` + over + hud + captionM(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>

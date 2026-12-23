@@ -4,7 +4,8 @@ Everything for the Last Light 3D episodes is in this folder and `../assets3d`.
 
 ## What's here
 - **Narrator:** D-class prisoner D-4172 tells each SCP story in first person, scared whisper voice.
-- **Episodes:** `scp173`, `scp096`, `scp087`, `scp682` (the lizard), `scp049` (the newest, in the new hook format).
+- **Episodes:** `scp173`, `scp096`, `scp087`, `scp682` (the lizard), `scp049`, `scp035`, `scp076` (Able, in the new hook format), `scp178` (3-D Specs: the newest; white cardboard glasses, blue left and red right lens. The creatures are drawn only while the glasses are on: `lensOverlay` puts the glasses over our own view and shows the creatures only inside the lenses, `makeEntity`/`poseEntity` build and pose them with red/cyan 3-D fringes, three parallel cuts appear on a test subject, and the recording shows nobody there), `scp1048` (Builder Bear; the bear hugs his leg and draws a picture, a researcher wakes missing an ear, CCTV of the bear with SCP-1048-A, the ear bear's shriek grows ears over two guards, a hall of bears in the dark, the no-teddy-bears notice; bears are built from primitives in `makeBear`, ears with `makeEar`/`earCoat`, growths on people with `surface()`), `scp2521` (●●|●●●●●|●●|●; its file is pictures only, a doctor types one sentence and is taken with it, long black arms grip the doorframe, the narrator realises he has been describing it), `scp006` (Fountain of Youth; a healing spring under a fake chemical plant, the suit tears, the cut closes, a fake "toxic spill" alarm, then the incinerator), `scp009` (Red Ice; heat freezes it, cold melts it, any water it touches converts; red ice spikes grow over his hand), `scp1471` (MalO; a phone camera renders
+  to a texture and a real mirror reflection are the only things that see the creature, which lives on render layer 1).
   Each has `index.html` (scene), `script.json` (lines), `jobs.json` (voice jobs), `takes/` (every voice take),
   `tl.json` (word timings), `build_audio.py` (mix), `audio.wav` (final mix) and the finished mp4.
 - **Voice references:** `scp173/voice_refs/` (`nervous_*.wav`, `terrified_*.wav`, made with Qwen3-TTS VoiceDesign; not anyone's real voice).
@@ -25,6 +26,8 @@ bash setup.sh voice    # also Qwen3-TTS + faster-whisper (only to record new lin
 4. Copy `scp049/index.html` as a template; build the set; check with `node shoot3d.js <ep> stills:1,5,10`.
 5. `python <ep>/build_audio.py ../kit` → `audio.wav`.
 6. `node shoot3d.js <ep> <ep>_raw.mp4`, then `ffmpeg -i <ep>_raw.mp4 -c:v libx264 -crf 25 -preset slow -c:a aac <ep>_3d_dclass.mp4`.
+
+Faster render (about 3 min for 30 s): run 4 parts at once with `RANGE=0-185 node shoot3d.js <ep> p0.mp4` and so on, join them with ffmpeg concat, then add `audio.wav`.
 
 ## Hook format (use for every new episode)
 - Cold open on the scariest frame, with a sting.

@@ -1,0 +1,337 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-1048 "Builder Bear", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Lore shown on screen (scp-wiki SCP-1048 by trennerdios): a 33 cm teddy bear, free to roam Site-24, loved by everyone
+// (hugs the lower leg, draws child-like pictures for janitors); a researcher woke up missing an ear; it walked Site-24
+// "giving a tour" to SCP-1048-A, a bear made entirely of human ears; 1048-A's shriek hurts everyone within 10 m and
+// grows ears over everyone within 5 m, who die within 3 minutes; no teddy bears are allowed in Site-24 now.
+// Hook format: first and last shots are the same (D-4172 on his bunk, a teddy bear beside him opening its arms), so it loops.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020304); scene.fog = new THREE.FogExp2(0x030406, .06);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .02, 80);
+let seed = 1048; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const cyl = (r1, r2, h, c, o, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), lam(c, o));
+const sph = (r, c, o, a = 8, b = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, a, b), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = cv; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k, k, k * 1.05], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x4a4e52) => put(parent, box(w, h, .14, c), x, y, z, ry);
+
+// =========== an ear (for SCP-1048-A and for the growths) ===========
+const EAR_SKIN = lam(0xd9a08a), EAR_IN = lam(0xa8604e);
+const earRim = new THREE.TorusGeometry(.03, .011, 4, 9, Math.PI * 1.55); earRim.rotateZ(-Math.PI * .27); earRim.scale(1, 1.45, 1);
+const earIn = new THREE.CircleGeometry(.024, 7); earIn.scale(1, 1.35, 1); earIn.translate(0, 0, -.004);
+function makeEar(s = 1) { const g = new THREE.Group(); g.add(new THREE.Mesh(earRim, EAR_SKIN), new THREE.Mesh(earIn, EAR_IN)); g.scale.setScalar(s); g.traverse(n => { if (n.isMesh) n.castShadow = true; }); return g; }
+// put n ears over an ellipsoid part (radii rx, ry, rz) facing outwards
+function earCoat(part, n, rx, ry, rz, s = 1, cy = 0) { for (let i = 0; i < n; i++) { const u = R() * 2 - 1, a = R() * Math.PI * 2, r = Math.sqrt(1 - u * u), d = V(r * Math.cos(a), u, r * Math.sin(a));
+  const e = makeEar(s * (.75 + R() * .5)); e.position.set(d.x * rx, cy + d.y * ry, d.z * rz); e.lookAt(e.position.clone().add(d)); e.rotateZ(R() * 6.28); part.add(e); } }
+
+// =========== the teddy bear (about 35 cm). kind 'fur' = SCP-1048, 'ears' = SCP-1048-A ===========
+function makeBear(kind) {
+  const ears = kind === 'ears', FUR = ears ? 0xc98a76 : 0x8a5a32, LIGHT = ears ? 0xd9a08a : 0xc8a070;
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const torso = sph(.085, FUR); torso.scale.set(1, 1.15, .9); torso.position.y = .165; body.add(torso);
+  const belly = sph(.06, LIGHT); belly.scale.set(1, 1.1, .5); belly.position.set(0, .155, .05); if (!ears) body.add(belly);
+  const legs = [-1, 1].map(sx => { const p = new THREE.Group(); p.position.set(sx * .045, .1, 0); body.add(p);
+    const l = cyl(.034, .036, .07, FUR); l.position.y = -.04; p.add(l); const f = sph(.04, LIGHT); f.scale.set(1, .7, 1.3); f.position.set(0, -.075, .015); p.add(f);
+    if (ears) earCoat(p, 5, .04, .05, .04, .7, -.04); return p; });
+  const arms = [-1, 1].map(sx => { const p = new THREE.Group(); p.position.set(sx * .078, .215, 0); body.add(p);
+    const a = cyl(.028, .026, .085, FUR); a.position.y = -.045; p.add(a); const h = sph(.03, LIGHT); h.position.y = -.09; p.add(h);
+    if (ears) earCoat(p, 5, .035, .055, .035, .7, -.05); return p; });
+  const head = new THREE.Group(); head.position.y = .25; body.add(head);
+  const hd = sph(.078, FUR, {}, 9, 7); hd.position.y = .06; head.add(hd);
+  for (const sx of [-1, 1]) { const e = sph(.03, FUR); e.scale.set(1, 1, .5); e.position.set(sx * .058, .125, -.005); head.add(e); if (!ears) { const ei = sph(.017, LIGHT); ei.scale.set(1, 1, .4); ei.position.set(sx * .058, .124, .01); head.add(ei); } }
+  const snout = sph(.034, LIGHT); snout.scale.set(1.1, .8, .9); snout.position.set(0, .04, .065); head.add(snout);
+  const nose = sph(.012, 0x140e0c); nose.position.set(0, .055, .095); if (!ears) head.add(nose);
+  const eyes = [-1, 1].map(sx => { const e = sph(.011, 0x0a0808, {}, 6, 4); e.position.set(sx * .03, .085, .066); head.add(e);
+    const gl = sph(.0035, 0xffffff, { emissive: 0xffffff }, 4, 3); gl.position.set(sx * .03 + .004, .089, .076); head.add(gl); return e; });
+  if (!ears) { const bow = new THREE.Mesh(new THREE.TorusGeometry(.05, .01, 4, 10), lam(0xb01a22)); bow.rotation.x = Math.PI / 2; bow.position.y = .248; body.add(bow);
+    for (const sx of [-1, 1]) { const k = sph(.022, 0xb01a22); k.scale.set(1.3, .8, .5); k.position.set(sx * .022, .245, .07); body.add(k); } }
+  if (ears) { earCoat(body, 26, .088, .1, .08, .9, .165); earCoat(head, 20, .08, .078, .08, .85, .06); snout.material = lam(0xc98a76); }
+  shadowy(g);
+  return { g, body, head, legs, arms, eyes };
+}
+// pose a bear: walk phase w (radians, 0 = still), arms: {x, z} per side, head yaw/pitch
+function poseBear(b, o = {}) {
+  const w = o.walk || 0, amp = o.walk ? .45 : 0;
+  b.legs[0].rotation.x = Math.sin(w) * amp; b.legs[1].rotation.x = -Math.sin(w) * amp;
+  b.body.rotation.z = Math.sin(w) * .12 * (amp ? 1 : 0) + (o.roll || 0); b.body.position.y = Math.abs(Math.cos(w)) * .012 * (amp ? 1 : 0) + (o.hop || 0);
+  b.body.rotation.x = o.lean || 0;
+  const A = o.arms || [{ x: -Math.sin(w) * .4 * (amp ? 1 : 0), z: -.25 }, { x: Math.sin(w) * .4 * (amp ? 1 : 0), z: .25 }];
+  b.arms.forEach((a, i) => { a.rotation.set(A[i].x, 0, A[i].z); });
+  b.head.rotation.set(o.pitch || 0, o.yaw || 0, o.tilt || 0);
+}
+
+// =========== a child's crayon drawing (a bear holding hands with an orange stick man, a heart, a sun) ===========
+const drawingTex = canvasTex(256, 192, (x, W2, H2) => { x.fillStyle = '#f4f0e4'; x.fillRect(0, 0, W2, H2); x.lineCap = 'round'; x.lineJoin = 'round';
+  x.strokeStyle = '#e8c020'; x.lineWidth = 5; x.beginPath(); x.arc(215, 35, 18, 0, 7); x.stroke(); for (let i = 0; i < 8; i++) { const a = i * .785; x.beginPath(); x.moveTo(215 + Math.cos(a) * 24, 35 + Math.sin(a) * 24); x.lineTo(215 + Math.cos(a) * 34, 35 + Math.sin(a) * 34); x.stroke(); }
+  x.fillStyle = '#7a4a26'; x.beginPath(); x.arc(70, 95, 22, 0, 7); x.fill(); x.beginPath(); x.arc(70, 140, 28, 0, 7); x.fill(); x.beginPath(); x.arc(52, 76, 9, 0, 7); x.arc(88, 76, 9, 0, 7); x.fill();
+  x.fillStyle = '#111'; x.fillRect(62, 90, 4, 4); x.fillRect(76, 90, 4, 4);
+  x.strokeStyle = '#e06a1a'; x.lineWidth = 6; x.beginPath(); x.arc(160, 72, 16, 0, 7); x.stroke(); x.beginPath(); x.moveTo(160, 88); x.lineTo(160, 140); x.moveTo(160, 140); x.lineTo(145, 175); x.moveTo(160, 140); x.lineTo(175, 175); x.moveTo(160, 105); x.lineTo(98, 120); x.moveTo(160, 105); x.lineTo(190, 120); x.stroke();
+  x.fillStyle = '#d0202a'; x.beginPath(); x.moveTo(118, 60); x.bezierCurveTo(100, 40, 92, 62, 118, 80); x.bezierCurveTo(144, 62, 136, 40, 118, 60); x.fill(); });
+const drawing = new THREE.Mesh(new THREE.PlaneGeometry(.24, .18), new THREE.MeshLambertMaterial({ map: drawingTex, side: THREE.DoubleSide }));
+scene.add(drawing);
+
+// =========== CELL (D-4172's cell, at the origin): bunk on the back wall, barred window, red lamp ===========
+const CELL = new THREE.Group(); scene.add(CELL);
+put(CELL, tiles(4, 4, .16), 0, 0, 0); put(CELL, box(4, .1, 4, 0x121314), 0, 2.8, 0);
+wall(CELL, 4, 2.8, -2, 1.4, 0, Math.PI / 2, 0x3e4246); wall(CELL, 4, 2.8, 2, 1.4, 0, Math.PI / 2, 0x3e4246); wall(CELL, 4, 2.8, 0, 1.4, -1.9, 0, 0x44484c); wall(CELL, 4, 2.8, 0, 1.4, 2, 0, 0x3e4246);
+const BUNK = V(.1, 0, -1.3);
+put(CELL, box(2.0, .36, .8, 0x3a3f44), BUNK.x, .18, BUNK.z); put(CELL, box(1.96, .09, .76, 0x6a6e5a), BUNK.x, .405, BUNK.z);
+put(CELL, box(.5, .1, .32, 0xc8c8bc), BUNK.x - .7, .49, BUNK.z - .15); put(CELL, box(1.0, .04, .78, 0x4a5a4a), BUNK.x + .45, .46, BUNK.z);
+for (let i = 0; i < 5; i++) put(CELL, box(.03, .7, .03, 0x2a2c2e), -.3 + i * .15, 1.95, -1.82);
+put(CELL, box(.75, .75, .02, 0x8aa8d8, { emissive: 0x1a2a48 }), 0, 1.95, -1.84);
+put(CELL, sign(['CELL 12  ·  D-4172'], .7, .14, '#1a1e22', '#c8ccd0', 'bold 40px Inter, Arial'), -1.3, 2.2, -1.82);
+const moon = new THREE.SpotLight(0x7a9cff, 9, 6, .7, .6, 1.2); moon.position.set(0, 2.2, -1.6); moon.target.position.set(.4, .5, .3); CELL.add(moon, moon.target);
+const cellRed = new THREE.PointLight(0xff2a1a, 1.0, 5, 1.2); cellRed.position.set(1.6, 2.4, 1.5); CELL.add(cellRed);
+const cellFill = new THREE.PointLight(0x8a9ab8, 1.2, 4, 1.2); cellFill.position.set(.3, 1.4, 1.0); CELL.add(cellFill);
+
+// =========== HALL (Site-24 corridor) at x = 30: runs along z from +7 to -15 ===========
+const HX = 30, HP = (x, y, z) => V(HX + x, y, z);
+const HALL = new THREE.Group(); HALL.position.set(HX, 0, 0); scene.add(HALL);
+put(HALL, tiles(4, 22, .26), 0, 0, -4); put(HALL, box(4, .1, 22, 0x1a1b1c), 0, 2.9, -4);
+wall(HALL, 22, 2.9, -2, 1.45, -4, Math.PI / 2, 0x5a6064); wall(HALL, 22, 2.9, 2, 1.45, -4, Math.PI / 2, 0x5a6064);
+put(HALL, box(.04, .18, 22, 0xc8a020), -1.92, 1.0, -4); put(HALL, box(.04, .18, 22, 0xc8a020), 1.92, 1.0, -4);
+for (const z of [5, 0, -5, -10]) for (const sx of [-1, 1]) { put(HALL, box(.06, 2.1, 1.1, 0x2e3438), sx * 1.94, 1.05, z + 1.3); put(HALL, box(.07, .2, .3, 0x101214), sx * 1.93, 1.6, z + 1.3); }
+put(HALL, sign(['SITE-24'], 1.1, .3, '#1a1e22', '#d8dce0', 'bold 90px Inter, Arial'), -1.92, 2.2, 2.2, Math.PI / 2);
+wall(HALL, 4, 2.9, 0, 1.45, -15, 0, 0x50565a);
+const hallLamps = []; for (const z of [4, -1, -6, -11]) { const l = new THREE.PointLight(0xe8eeff, 6, 9, 1.1); l.position.set(0, 2.7, z); HALL.add(l); hallLamps.push([l, put(HALL, box(.3, .04, 1.2, 0xf0f4ff), 0, 2.84, z)]); }
+const hallRed = new THREE.PointLight(0xff2a1a, 0, 9, 1.0); hallRed.position.set(0, 2.5, -5.5); HALL.add(hallRed);
+// the notice (line 08) on the right wall
+const noticeTex = canvasTex(400, 560, (x, W2, H2) => { x.fillStyle = '#f2eee2'; x.fillRect(0, 0, W2, H2); x.fillStyle = '#b01a1a'; x.fillRect(0, 0, W2, 110); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 64px Inter, Arial'; x.fillText('NOTICE', W2 / 2, 80);
+  x.fillStyle = '#111'; x.font = 'bold 46px Inter, Arial'; x.fillText('NO TEDDY', W2 / 2, 175); x.fillText('BEARS', W2 / 2, 225);
+  x.fillStyle = '#7a4a26'; x.beginPath(); x.arc(200, 320, 46, 0, 7); x.fill(); x.beginPath(); x.arc(200, 400, 58, 0, 7); x.fill(); x.beginPath(); x.arc(162, 282, 18, 0, 7); x.arc(238, 282, 18, 0, 7); x.fill();
+  x.strokeStyle = '#c01818'; x.lineWidth = 16; x.beginPath(); x.arc(200, 355, 120, 0, 7); x.stroke(); x.beginPath(); x.moveTo(115, 270); x.lineTo(285, 440); x.stroke();
+  x.fillStyle = '#111'; x.font = 'bold 26px Inter, Arial'; x.fillText('REPORT ANY BEAR-LIKE', W2 / 2, 510); x.fillText('OBJECT TO SECURITY', W2 / 2, 542); });
+const NOTICE = HP(1.92, 1.45, -8.0);
+const notice = put(HALL, new THREE.Mesh(new THREE.PlaneGeometry(.6, .84), new THREE.MeshLambertMaterial({ map: noticeTex })), 1.92, 1.45, -8.0, -Math.PI / 2);
+const noticeLight = new THREE.SpotLight(0xfff0d0, 0, 4, .5, .5, 1); noticeLight.position.set(HX + .3, 2.6, -8); noticeLight.target.position.copy(NOTICE); scene.add(noticeLight, noticeLight.target);
+
+// =========== DORM (researcher's room) at x = -30 ===========
+const DX = -30, DP = (x, y, z) => V(DX + x, y, z);
+const DORM = new THREE.Group(); DORM.position.set(DX, 0, 0); scene.add(DORM);
+put(DORM, tiles(4, 4, .14), 0, 0, 0); put(DORM, box(4, .1, 4, 0x121314), 0, 2.8, 0);
+wall(DORM, 4, 2.8, -2, 1.4, 0, Math.PI / 2, 0x4a4652); wall(DORM, 4, 2.8, 2, 1.4, 0, Math.PI / 2, 0x4a4652); wall(DORM, 4, 2.8, 0, 1.4, -1.9, 0, 0x4e4a56);
+put(DORM, box(2.1, .42, 1.0, 0x5a4a3a), 0, .21, -.6); put(DORM, box(2.0, .12, .94, 0xd8d8e0), 0, .48, -.6); put(DORM, box(.12, .9, 1.0, 0x5a4a3a), 1.06, .45, -.6);
+put(DORM, box(.42, .1, .55, 0xf0f0f4), .75, .58, -.6); put(DORM, box(1.25, .06, .96, 0x3a4a7a), -.35, .56, -.6);
+put(DORM, box(.45, .55, .4, 0x4a3a2a), 1.55, .275, .2); put(DORM, cyl(.06, .1, .25, 0xe8d8b0), 1.55, .68, .2);
+const dormLamp = new THREE.PointLight(0xffc880, 0, 4, 1.3); dormLamp.position.set(1.45, .95, .25); DORM.add(dormLamp);
+const dormNight = new THREE.PointLight(0x6a84d8, 2.2, 5, 1.2); dormNight.position.set(.8, 2.2, 1.2); DORM.add(dormNight);
+const dormCeil = new THREE.PointLight(0xe8eeff, 0, 6, 1.1); dormCeil.position.set(0, 2.6, .4); DORM.add(dormCeil);
+const blood = put(DORM, new THREE.Mesh(new THREE.CircleGeometry(.06, 7), lam(0x6a0a0a)), .72, .64, -.45); blood.rotation.x = -Math.PI / 2;
+
+const hemi = new THREE.HemisphereLight(0x8a96a8, 0x141210, .6); scene.add(hemi);
+const key = new THREE.SpotLight(0xe8eeff, 0, 5, .5, .6, 1.2); scene.add(key, key.target);
+const rim = new THREE.SpotLight(0xff3020, 0, 6, .8, .5, 1.0); scene.add(rim, rim.target);
+
+// =========== bears ===========
+const bear = makeBear('fur'); scene.add(bear.g);
+const earBear = makeBear('ears'); scene.add(earBear.g);
+// shriek rings
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xffb0a0, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false });
+const rings = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .03, 4, 28), ringMat.clone()); m.rotation.x = Math.PI / 2; scene.add(m); return m; });
+
+// =========== people ===========
+const horde = [0, 1, 2, 3, 4, 5].map(() => { const b = makeBear('fur'); scene.add(b.g); return b; });
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }); scene.add(shadowy(me.root));
+const doc = makeHuman(lib, { number: null, suit: 0xd8dce2, boots: 0x22252a });
+const guards = [0, 1].map(() => makeHuman(lib, { number: null, suit: 0x2c3238, boots: 0x161819, cap: 0x1a1e22 }));
+// surface points of a person in rest pose (root at the origin): position, normal, driving bone
+function surface(h, n, re) { h.root.updateMatrixWorld(true); const out = [], v = V(0, 0, 0), nr = V(0, 0, 0);
+  h.root.traverse(m => { if (!m.isSkinnedMesh) return; const g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, cnt = g.attributes.position.count;
+    let tries = 0; while (out.length < n && tries++ < n * 60) { const i = Math.floor(R() * cnt);
+      let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
+      const bn = m.skeleton.bones[best].name; if (!re.test(bn)) continue;
+      v.fromBufferAttribute(g.attributes.position, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
+      nr.fromBufferAttribute(g.attributes.normal, i).transformDirection(m.matrixWorld);
+      out.push({ p: v.clone(), n: nr.clone(), bone: bn }); } });
+  return out; }
+function attachAt(h, obj, p, n, boneName, lift = .004) { obj.position.copy(p).addScaledVector(n, lift); obj.lookAt(obj.position.clone().add(n)); h.root.add(obj); h.bone(boneName).attach(obj); return obj; }
+// the researcher's ears (the left one goes missing) and the guards' growths
+const earPts = (() => { const hb = doc.head, hc = hb.getCenter(V(0, 0, 0)), hs = hb.getSize(V(0, 0, 0)); return [-1, 1].map(sx => ({ p: V(hc.x + sx * hs.x * .5, hc.y + hs.y * .02, hc.z), n: V(sx, 0, 0) })); })();
+const docEars = earPts.map(e => attachAt(doc, makeEar(1.1), e.p, e.n, 'Head', .002));
+const docWound = attachAt(doc, new THREE.Mesh(new THREE.CircleGeometry(.036, 6), lam(0xa01010, { emissive: 0x300000 })), earPts[1].p, V(1, 0, 0), 'Head', .006);
+const grow = guards.map(gd => surface(gd, 70, /Head|neck|spine|upperarm|lowerarm|hand|clavicle|thigh/).map(s => { const e = attachAt(gd, makeEar(1.1 + R() * .7), s.p, s.n, s.bone, .006); e.rotateZ(R() * 6.28); e.visible = false; e.userData.at = R(); return e; }));
+for (const h of [doc, ...guards]) scene.add(shadowy(h.root));
+function aim(b, childW, targetW) {
+  const p = b.getWorldPosition(V(0, 0, 0)), q = new THREE.Quaternion().setFromUnitVectors(childW.clone().sub(p).normalize(), targetW.clone().sub(p).normalize());
+  const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); b.updateMatrixWorld(true);
+}
+function armTo(h, s, T) {
+  h.root.updateMatrixWorld(true);
+  const ua = h.bone('upperarm_' + s), la = h.bone('lowerarm_' + s), hd = h.bone('hand_' + s);
+  const S = ua.getWorldPosition(V(0, 0, 0)), E = la.getWorldPosition(V(0, 0, 0)), Hn = hd.getWorldPosition(V(0, 0, 0));
+  const a = E.distanceTo(S), b = Hn.distanceTo(E), dv = T.clone().sub(S), d = Math.min(dv.length(), (a + b) * .995); dv.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(a * a - along * along, 0));
+  const side = V(s === 'r' ? -1 : 1, 0, 0).applyQuaternion(h.root.quaternion);
+  let pole = V(0, -1, 0).add(side.multiplyScalar(.6)); pole.sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  aim(ua, E, S.clone().add(dv.clone().multiplyScalar(along)).add(pole.multiplyScalar(hh)));
+  aim(la, hd.getWorldPosition(V(0, 0, 0)), S.clone().add(dv.multiplyScalar(d)));
+}
+const fwdOf = h => V(0, 0, 1).applyQuaternion(h.root.quaternion);
+// the mop (line 03)
+const mop = new THREE.Group(); scene.add(mop); const mopStick = put(mop, cyl(.014, .014, 1, 0x8a7a5a), 0, 0, 0); const mopHead = put(mop, box(.32, .05, .12, 0x9a9488), 0, 0, 0);
+const Yv = V(0, 1, 0);
+function placeStick(m, a, b) { const d = b.clone().sub(a); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(Yv, d.clone().normalize()); m.scale.set(1, d.length(), 1); }
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('09').end, lovesT = W_('02', /loves/i), huggedT = W_('03', /hugged/i), drewT = W_('03', /drew/i), pictureT = W_('03', /picture/i),
+        wokeT = W_('04', /woke/i), missingT = W_('04', /missing/i), earT = W_('04', /ear/i), friendT = W_('05', /friend/i),
+        madeT = W_('06', /made/i), earsT = W_('06', /ears/i), screamT = W_('07', /screamed/i), grewT = W_('07', /grew/i), everyT = W_('07', /everyone/i),
+        bannedT = W_('08', /banned/i), builtT = W_('07b', /built/i), howT = W_('07b', /many/i), bedT = W_('09', /bed/i), whoT = W_('09', /who/i);
+  const loopStart = L('09').start - .05;
+  const open1 = t < L('02').start, endL = t >= loopStart, loopShot = open1 || endL;
+  const shot = loopShot ? 'cell' : t < L('03').start ? 'hall2' : t < L('04').start ? 'hall3' : t < L('05').start ? 'dorm' : t < L('06').start ? 'cctv' : t < L('07').start ? 'earbear' : t < L('07b').start ? 'shriek' : t < L('08').start ? 'many' : 'notice';
+  CELL.visible = shot === 'cell'; HALL.visible = shot.startsWith('hall') || ['cctv', 'earbear', 'shriek', 'many', 'notice'].includes(shot); DORM.visible = shot === 'dorm';
+  noticeLight.intensity = shot === 'notice' ? 14 : 0;
+  // defaults
+  me.root.visible = false; doc.root.visible = false; guards.forEach(g => g.root.visible = false); bear.g.visible = false; earBear.g.visible = false; horde.forEach(b => b.g.visible = false); drawing.visible = false; mop.visible = false; rings.forEach(r => r.visible = false);
+  for (const e of docEars) e.visible = true; docWound.visible = false;
+  hallRed.intensity = 0; key.intensity = 0; rim.intensity = 0; hemi.intensity = .6;
+  for (const [l, m] of hallLamps) { l.intensity = 6; m.material.color.setScalar(1); }
+  let p, look, fov = 50, burn = 0, shake = 0;
+
+  if (shot === 'cell') {
+    // ---------- D-4172 on his bunk; the bear stands beside him and opens its arms for a hug
+    const k = open1 ? clamp(t / (L('02').start - .1)) : clamp((t - loopStart) / (tEnd - loopStart));
+    me.root.visible = true; me.root.position.set(-.15, 0, BUNK.z + .18); me.root.rotation.y = 0;
+    pose(me, [{ clip: 'Sitting_Idle_Loop', t0: 0 }], t); setFear(me, 1, t, .7); bodyFear(me, 1, t, .05 * Math.sin(t * 17));
+    me.bone('Head').rotation.y += .35; me.bone('neck_01').rotation.y += .2; me.root.updateMatrixWorld(true);
+    bear.g.visible = true; bear.g.position.set(.42, .45, BUNK.z + .12); bear.g.rotation.y = -.55 + .15 * k;
+    const open = ease(clamp((k - .15) / .6));
+    poseBear(bear, { arms: [{ x: -1.1 * open, z: -.25 - 1.0 * open }, { x: -1.1 * open, z: .25 + 1.0 * open }], yaw: -.35 * (1 - k) + .05, tilt: .25 * Math.sin(t * 1.3) * open, hop: open > .9 ? Math.abs(Math.sin(t * 7)) * .01 : 0 });
+    const hp = me.bone('Head').getWorldPosition(V(0, 0, 0));
+    key.intensity = 6; key.position.copy(hp).add(V(.6, .2, 1.2)); key.target.position.copy(hp).add(V(.2, -.4, 0));
+    rim.intensity = 5; rim.position.set(1.2, 1.2, BUNK.z - .3); rim.target.position.copy(bear.g.position).add(V(0, .2, 0));
+    p = V(lerp(.4, .3, k), lerp(1.05, 1.08, k), lerp(.95, .75, k)); look = V(.14, 1.08, BUNK.z); fov = 52; burn = .12; shake = .0015;
+  } else if (shot === 'hall2') {
+    // ---------- the bear waddles down the corridor; a researcher crouches to greet it, a guard nods
+    const u = prog('02'), bz = lerp(-1.6, .9, u), w = (t - L('02').start) * 9;
+    bear.g.visible = true; bear.g.position.copy(HP(.15, 0, bz)); bear.g.rotation.y = 0;
+    poseBear(bear, { walk: w, yaw: .4 * Math.sin(t * 1.6), arms: t > lovesT ? [{ x: -.2, z: -1.9 - .3 * Math.sin(t * 9) }, { x: -.2, z: .25 }] : null });
+    doc.root.visible = true; doc.root.position.copy(HP(-.75, 0, .6)); doc.root.rotation.y = 1.9; pose(doc, [{ clip: 'Crouch_Idle_Loop', t0: 0 }], t); setFear(doc, 0, t); doc.root.updateMatrixWorld(true);
+    armTo(doc, 'l', bear.g.position.clone().add(V(-.12, .3 + .03 * Math.sin(t * 8), .05)));
+    const g0 = guards[0]; g0.root.visible = true; g0.root.position.copy(HP(.9, 0, -1.9)); g0.root.rotation.y = -2.6; pose(g0, [{ clip: 'Yes', t0: L('02').start }], t); setFear(g0, 0, t);
+    p = HP(lerp(.55, .35, u), .55, bz + 1.5); look = HP(-.05, .35, bz - 1.2); fov = 54;
+  } else if (shot === 'hall3') {
+    // ---------- D-4172 mopping; the bear hugs his lower leg, then shows him a drawing
+    me.root.visible = true; me.root.position.copy(HP(.2, 0, 3.6)); me.root.rotation.y = 0;
+    pose(me, [{ clip: 'Idle_Loop', t0: 0 }], t); setFear(me, .15, t); bodyFear(me, .1, t); me.root.updateMatrixWorld(true);
+    mop.visible = true; const hn = me.bone('hand_r').getWorldPosition(V(0, 0, 0)), mf = HP(-.35, .03, 4.05 + .06 * Math.sin(t * 3));
+    armTo(me, 'r', HP(-.12, 1.0, 3.85)); me.root.updateMatrixWorld(true); const hr = me.bone('hand_r').getWorldPosition(V(0, 0, 0));
+    placeStick(mopStick, hr.clone().add(hr.clone().sub(mf).normalize().multiplyScalar(.25)), mf); mopHead.position.copy(mf); mopHead.quaternion.identity();
+    bear.g.visible = true;
+    const show = t > drewT - .1, sk = ease(clamp((t - drewT + .1) / .45));
+    if (!show) { bear.g.position.copy(HP(.1, 0, 3.86)); bear.g.rotation.y = Math.PI + .1;  // hugging the shin: arms wrapped forward
+      const hk = ease(clamp((t - huggedT + .15) / .35)); poseBear(bear, { arms: [{ x: -1.5 * hk, z: -.25 + .55 * hk }, { x: -1.5 * hk, z: .25 - .55 * hk }], yaw: 0, lean: .15 * hk, tilt: .15 * Math.sin(t * 5) * hk }); }
+    else { bear.g.position.copy(HP(.1, 0, lerp(3.86, 4.25, sk))); bear.g.rotation.y = lerp(Math.PI + .1, .15, sk);
+      poseBear(bear, { arms: [{ x: -2.7, z: -.15 }, { x: -2.7, z: .15 }], hop: Math.abs(Math.sin(t * 8)) * .015 * sk, tilt: .2 * Math.sin(t * 4) });
+      drawing.visible = true; bear.g.updateMatrixWorld(true); drawing.position.copy(bear.g.position).add(V(0, .56, .05)); drawing.rotation.set(-.15, bear.g.rotation.y, .08 * Math.sin(t * 4)); }
+    const hp = me.bone('Head').getWorldPosition(V(0, 0, 0));
+    key.intensity = 2.5; key.position.copy(HP(.8, 1.6, 5.4)); key.target.position.copy(HP(.1, .3, 3.9));
+    if (!show) { const u = prog('03'); p = HP(lerp(.9, .75, u), lerp(.75, .6, u), 5.0); look = HP(.05, .55, 3.7); fov = 50; }
+    else { p = HP(.35, .42, 4.95); look = HP(.08, .5, 4.1); fov = lerp(48, 40, sk); }
+  } else if (shot === 'dorm') {
+    // ---------- night: the bear on the pillow by the sleeping researcher's ear. Morning: one ear is gone
+    doc.root.visible = true; const morning = t > missingT - .35;
+    for (const [l, m] of hallLamps) l.intensity = 0;
+    if (!morning) { doc.root.position.copy(DP(-.9, .66, -.6)); doc.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0))); pose(doc, [{ clip: 'Idle_Loop', t0: 0, speed: .3 }], t); setFear(doc, 0, t); doc.root.updateMatrixWorld(true);
+      const eye = doc.bone('Head').getWorldPosition(V(0, 0, 0));
+      bear.g.visible = true; bear.g.position.copy(DP(.66, .54, -.2)); bear.g.rotation.y = Math.PI * 1.05; const reach = ease(clamp((t - L('04').start) / .8));
+      poseBear(bear, { arms: [{ x: -1.3 * reach, z: -.2 }, { x: -1.6 * reach, z: .3 + .1 * Math.sin(t * 6) }], pitch: .25, yaw: .1 });
+      dormLamp.intensity = 0; dormCeil.intensity = 0; dormNight.intensity = 4.5; hemi.intensity = .45;
+      key.intensity = 7; key.position.copy(DP(.2, 1.6, .8)); key.target.position.copy(eye);
+      const u = prog('04'); p = DP(lerp(.15, .3, u), lerp(1.2, 1.1, u), lerp(.55, .4, u)); look = DP(.66, .62, -.42); fov = 44; }
+    else { doc.root.rotation.set(0, 0, 0); doc.root.position.copy(DP(-.35, 0, .02)); pose(doc, [{ clip: 'Sitting_Idle_Loop', t0: 0 }], t); const k = clamp((t - missingT + .35) / .4);
+      docEars[1].visible = false; docWound.visible = true; setFear(doc, .9, t, .3); bodyFear(doc, .8, t, .3 * (1 - k)); doc.root.updateMatrixWorld(true);
+      const hb = doc.bone('Head'); const earW = docWound.getWorldPosition(V(0, 0, 0)); 
+      dormLamp.intensity = 4; dormCeil.intensity = 6; dormNight.intensity = .5; hemi.intensity = .6;
+      const hp = hb.getWorldPosition(V(0, 0, 0)); key.intensity = 3; key.position.copy(hp).add(V(.6, .2, .8)); key.target.position.copy(hp);
+      p = hp.clone().add(V(.75, -.05, .6)); look = hp.clone().add(V(.02, .2, 0)); fov = 46; shake = .003 * (1 - k); burn = .06; }
+  } else if (shot === 'cctv') {
+    // ---------- security cam: SCP-1048 "giving a tour" to a second bear (still in shadow)
+    const u = prog('05'), w = (t - L('05').start) * 8.5, z = lerp(-6.4, -4.2, u);
+    hallLamps[2][0].intensity = 3; hallLamps[3][0].intensity = 1.5;
+    bear.g.visible = true; bear.g.position.copy(HP(-.25, 0, z)); bear.g.rotation.y = 0;
+    poseBear(bear, { walk: w, yaw: -.9 + .3 * Math.sin(t * 1.5), arms: [{ x: -.3, z: -.25 }, { x: -1.2, z: .9 + .2 * Math.sin(t * 3) }] });
+    earBear.g.visible = true; earBear.g.position.copy(HP(.3, 0, z - .35)); earBear.g.rotation.y = -.1; poseBear(earBear, { walk: w * 1.1 + 1.3, yaw: .3 * Math.sin(t * 1.1) });
+    p = HP(1.55, 2.4, -1.2); look = HP(0, .3, z - .3); fov = lerp(26, 20, u);
+  } else if (shot === 'earbear') {
+    // ---------- close: SCP-1048-A, made of human ears
+    const u = prog('06');
+    hallLamps[2][0].intensity = 3.5; hallRed.intensity = 2;
+    earBear.g.visible = true; earBear.g.position.copy(HP(0, 0, -6)); earBear.g.rotation.y = .2 * Math.sin(t * .8);
+    poseBear(earBear, { tilt: .25 * Math.sin(t * 1.7), pitch: -.1, arms: [{ x: -.15, z: -.3 + .05 * Math.sin(t * 3) }, { x: -.15, z: .3 }] });
+    key.intensity = 4; key.position.copy(HP(.6, 1.0, -4.8)); key.target.position.copy(HP(0, .25, -6));
+    p = HP(lerp(-.25, .12, u), lerp(.42, .32, u), lerp(-5.15, -5.4, u)); look = HP(0, lerp(.28, .3, u), -6); fov = lerp(48, 40, u); burn = .05;
+  } else if (shot === 'shriek') {
+    // ---------- it shrieks: rings, ears grow over the two guards, they fall
+    const sh = t > screamT - .1, sk = clamp((t - screamT + .1) / .3);
+    earBear.g.visible = true; earBear.g.position.copy(HP(0, 0, -6.2)); earBear.g.rotation.y = 0;
+    poseBear(earBear, { pitch: sh ? -.6 * sk : 0, arms: sh ? [{ x: -.4, z: -1.4 * sk }, { x: -.4, z: 1.4 * sk }] : null, roll: sh ? .03 * Math.sin(t * 40) : 0 });
+    hallRed.intensity = sh ? 5 + 3 * Math.sin(t * 9) : 1; for (const [l, m] of hallLamps) { const f = sh ? ((Math.sin(t * 23) + Math.sin(t * 7.1) > .9) ? .25 : .9) : 1; l.intensity = 6 * f; m.material.color.setScalar(f > .5 ? 1 : .2); }
+    guards.forEach((g, i) => { g.root.visible = true; g.root.position.copy(HP(i ? .75 : -.7, 0, -4.4 - i * .3)); g.root.rotation.y = Math.PI + (i ? .25 : -.2);
+      const dieT = everyT + .4 + i * .35;
+      const segs = [{ clip: 'Pistol_Aim_Neutral', t0: -9 }]; if (sh) segs.push({ clip: 'Hit_Head', t0: screamT + i * .1, hold: true, speed: .8 }); if (t > grewT) segs.push({ clip: 'Zombie_Scratch', t0: grewT + i * .15, speed: 1.4 }); if (t > dieT) segs.push({ clip: 'Death01', t0: dieT, hold: true });
+      pose(g, segs, t, .2); setFear(g, sh ? 1 : .3, t); bodyFear(g, sh ? .9 : .1, t);
+      const gk = clamp((t - grewT + .2) / (L('07').end + .2 - grewT)); grow[i].forEach(e => { e.visible = e.userData.at < gk; const s = clamp((gk - e.userData.at) * 8); e.scale.setScalar(.2 + .8 * s); }); });
+    rings.forEach((r, i) => { const a = ((t - screamT) * .9 + i / 3) % 1; r.visible = sh; r.position.copy(HP(0, .38, -6.2)); r.scale.setScalar(.2 + a * 4.5); r.material.opacity = .45 * (1 - a); });
+    key.intensity = 5; key.position.copy(HP(.5, 1.6, -6.6)); key.target.position.copy(HP(0, 1.0, -4.5));
+    const u = prog('07'); p = HP(lerp(.9, 1.15, u), lerp(.5, .65, u), lerp(-7.9, -8.2, u)); look = HP(-.05, .75, -5.2); fov = 56; shake = sh ? .006 : 0; burn = sh ? .2 : .05;
+  } else if (shot === 'many') {
+    // ---------- how many are out there: bears in the dark at the end of the hall; one by one their eyes catch the light
+    const u = prog('07b');
+    for (const [l, m] of hallLamps) { l.intensity = 0; m.material.color.setScalar(.15); } hallLamps[3][0].intensity = .8; hallRed.intensity = 2.5; hemi.intensity = .3;
+    horde.forEach((b, i) => { b.g.visible = t > L('07b').start + i * .22; b.g.position.copy(HP(-1.3 + i * .52, 0, -11.2 - (i % 2) * .5)); b.g.rotation.y = .15 * (i - 2.5) * -.4;
+      poseBear(b, { tilt: .2 * Math.sin(t * 1.1 + i), yaw: .2 * Math.sin(t * .7 + i * 2) }); });
+    bear.g.visible = true; bear.g.position.copy(HP(.05, 0, -10.3)); bear.g.rotation.y = 0; poseBear(bear, { arms: [{ x: -.2, z: -.3 }, { x: -1.2, z: .7 }], tilt: .15 * Math.sin(t * 2) });
+    key.intensity = 3; key.position.copy(HP(0, 1.2, -8.6)); key.target.position.copy(HP(0, .3, -11));
+    p = HP(.15, .5, lerp(-7.6, -8.4, u)); look = HP(0, .35, -11); fov = lerp(40, 32, u); burn = .1; shake = .001;
+  } else if (shot === 'notice') {
+    // ---------- the new rule on the wall; D-4172 stops and reads it
+    const u = prog('08');
+    me.root.visible = true; const walkK = clamp((t - L('08').start) / 1.1); me.root.position.copy(HP(lerp(.2, 1.0, ease(walkK)), 0, lerp(-5.6, -6.6, ease(walkK)))); me.root.rotation.y = lerp(Math.PI * .85, 2.56, ease(walkK));
+    pose(me, [{ clip: 'Walk_Loop', t0: L('08').start }, { clip: 'Idle_Loop', t0: L('08').start + 1.1 }], t); setFear(me, .4, t); bodyFear(me, .3, t); me.root.updateMatrixWorld(true);
+    p = HP(lerp(-1.1, -1.0, u), 1.55, lerp(-6.0, -6.3, u)); look = HP(1.9, 1.3, -8.05); fov = lerp(50, 44, u);
+  }
+  // ---------------- camera
+  p.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(p); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---------------- HUD
+  let hud = '', over = '';
+  if (shot === 'hall2') hud = title('SCP-1048', 'KETER') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060') + T('"BUILDER BEAR"', 80, 450, 44, 1, 300, 8, 'start', '#ffd060') + (t > lovesT - .05 ? T('FREE TO ROAM SITE-24', 80, 515, 34, .9, 300, 6, 'start', '#e8ecf5') : '');
+  else if (shot === 'hall3') hud = (t > huggedT - .05 ? T('STAFF MORALE ↑', 80, 330, 44, 1, 300, 8, 'start', '#80ff9a') : '') + (t > pictureT - .1 ? T('EVEN D-CLASS LOVE IT', 80, 400, 34, .9, 300, 6) : '');
+  else if (shot === 'dorm') hud = t > missingT - .05 ? T('REMOVED IN HIS SLEEP', 80, 330, 34, .9, 300, 6) + T('1 EAR: MISSING', 80, 410, 54, blink(t), 300, 8, 'start', '#ff6070') : t < missingT - .35 ? T('NIGHT', 80, 330, 30, .7, 300, 10) : '';
+  else if (shot === 'cctv') hud = T('CAM 07 · SITE-24', 80, 330, 30, .9, 300, 6, 'start', '#c8ffd0') + T('● REC', 80, 380, 30, blink(t, 2), 400, 6, 'start', '#ff4040') + (t > friendT - .1 ? T('"GIVING A TOUR"', 80, 460, 44, 1, 300, 8, 'start', '#ffd060') : '');
+  else if (shot === 'earbear') hud = T('SCP-1048-A', 80, 330, 48, 1, 300, 10, 'start', '#ff6070') + (t > earsT - .1 ? T('MADE OF HUMAN EARS', 80, 410, 44, blink(t), 300, 6, 'start', '#ffa080') : '');
+  else if (shot === 'shriek') hud = (t > screamT - .1 ? T('10 M: PAIN', 80, 330, 44, 1, 300, 8, 'start', '#ffa060') : '') + (t > grewT - .1 ? T('5 M: EARS GROW', 80, 400, 44, 1, 300, 8, 'start', '#ff6070') : '') + (t > everyT ? T('DEAD IN 3 MIN', 80, 470, 52, blink(t), 300, 8, 'start', '#ff6070') : '');
+  else if (shot === 'many') hud = T('KNOWN CREATIONS: 3', 80, 330, 40, 1, 300, 6, 'start', '#ffa060') + (t > builtT - .3 ? T('UNKNOWN: ?', 80, 410, 54, blink(t), 300, 8, 'start', '#ff6070') : '');
+  else if (shot === 'notice') hud = T('SITE-24 · NEW RULE', 80, 330, 30, .8, 300, 8) + (t > bannedT - .1 ? T('TEDDY BEARS: BANNED', 80, 410, 48, 1, 300, 6, 'start', '#ff6070') : '');
+  else if (endL && t < tEnd + .15) hud = T('CELL 12 · D-4172', 80, 330, 30, .9, 300, 8, 'start', '#ffa060') + (t > bedT - .1 ? T('BEAR-LIKE OBJECT: 1', 80, 410, 48, blink(t), 300, 6, 'start', '#ff6070') : '');
+  if (shot === 'cctv') over += `<rect x="40" y="40" width="${W - 80}" height="${H - 80}" fill="none" stroke="#c8ffd0" stroke-width="3" opacity=".5"/>`;
+  if (S(L('01').start - .1, L('01').start + .15) || S(loopStart, loopStart + .2) || S(screamT - .1, screamT + .1)) over += `<rect width="${W}" height="${H}" fill="#ff3020" opacity=".18"/>`;
+  if (t >= tEnd + .15) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".5"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>
