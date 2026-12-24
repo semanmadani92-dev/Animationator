@@ -23,6 +23,7 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - **SCP-2521 (●●|●●●●●|●●|●)**: https://scp-wiki.wikidot.com/scp-2521, CC BY-SA 3.0, by LurkD. The creature, the office and the pictogram posters in the D-class episode are procedural; the people are the CC0 Quaternius mannequin. The article's images are not used.
 - **SCP-1048 (Builder Bear)**: https://scp-wiki.wikidot.com/scp-1048, CC BY-SA 3.0, by trennerdios. The teddy bears, SCP-1048-A (the bear of ears), the ear growths and the sets in the D-class episode are procedural; the people are the CC0 Quaternius mannequin. No article images are used.
 - **SCP-1048 in `sukuna_vs_1048.py`** (Builder Bear, SCP-1048-A and SCP-1048-C, same article, by trennerdios, CC BY-SA 3.0): the bears, the ears, the corridor and the notice are procedural. No article images are used.
+- **SCP-178** "3-D Specs" by 91stCataclysm: https://scp-wiki.wikidot.com/scp-178. The entities in `gojo_vs_178.py` are original and procedural (the article only says large, bipedal and three parallel blades); the glasses are modelled from scratch, not the article image.
 
 ## Sound
 - Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py, *_939_sfx.py and *_035_sfx.py mixes and beat_sfx.py).

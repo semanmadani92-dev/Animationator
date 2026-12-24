@@ -103,3 +103,12 @@ curl -sLo h.7z $B/independent_nu_ljudbank-hits_and_punches.7z   # extract into h
 - `skin_points(n)`: spread-out points on the hero's skin with their bone, for things that grow on him (`K.attach` before `H.drive`).
 - His ear is its own island in the head mesh, so it can be split off and hidden.
 - Small opponents: don't fit the whole path into a wide shot (the hero gets tiny); frame the hero plus the contact point and let the toy leap in from outside the frame.
+
+## Code-posed creatures (`gojo_vs_178.py`)
+- `pose_ent(...)`: a tall biped from separate parts (spine lean, two-bone IK arms and legs, neck stretched to a point, three claws a hand). No rig, so hands and heads go exactly where the beat needs them. `set_keys` writes the keys in bulk: 12 creatures build in seconds.
+- Red / blue 3-D fringe with no extra geometry: emission from dot(normal, camera right), with the camera's right keyed per frame (the shader's own World-to-Camera transform gave wrong results between frames).
+- "Two pictures become one body": red and blue additive copies share the action and are parented to two empties that slide together or apart.
+- Something over OUR view (glasses, a mask): parent flat boxes with see-through tinted panes to the camera, 0.3 m in front.
+- Turning a hero in place: rotate `SEQ.carry(t)` by the fight direction, not by the current yaw, or he swings round the origin.
+- Speed: save the scene once (`VS_SAVE_BLEND`), run `check` next to it, then render the motion preview from the .blend in 3 ranges at the same time.
+- Dec 24 2026: 4 "remote" Haiku helpers landed on this same machine again. Test it in the helper's first step (does a scratch file of the main session exist?) before it renders anything.
