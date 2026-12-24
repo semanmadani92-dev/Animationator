@@ -38,6 +38,7 @@ Re-check with Windsor (fields video_title, views, engaged_views, average_view_pe
   - On Sukuna vs 035: "035 would've manipulated Sukuna into wearing it... it won't just walk forward mindlessly".
   - So before the script, write down the SCP's 3 defining traits from its article (how it looks, how it attacks or harms, its special rule), and make each one visible on screen. The SCP fights with ITS powers (possession, mimicry, a rule that can't be broken), never as a generic brawler. Harmless or passive SCPs (e.g. SCP-1471, which "has never hurt anyone") don't trade punches: build the fight around their rule, and let the hero lose to it or outsmart it.
   - Match its look to the article (shape, size, colour).
+  - The hero must look right as well: on Sukuna vs 1048 a viewer wrote "That is NOT sukuna bruh" (Yuji's model). Before the next Sukuna fight, make his markings, eyes and hair clearly Sukuna.
   - The hero's powers must be right too: on Gojo vs 009 a viewer wrote "red and blue is not cold or heat, is push and pull" (Blue pulls/attracts, Red pushes/repels).
 - **Viewers ask lore questions** ("Does he double when it gets killed?") and request SCPs. End on a twist or open question so they comment. Requests: make the most-asked ones first and credit the requester.
 - **Relatable hooks get comments:** the SCP-1471 "free app, free friend" episode got 3 joke comments in a day. A twist that puts the viewer in it ("you're mostly water") works.

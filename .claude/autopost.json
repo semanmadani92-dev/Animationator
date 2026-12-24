@@ -1,7 +1,7 @@
 {
-  "next": "fight",
-  "scp": "178",
-  "fighter": "Gojo",
+  "next": "episode",
+  "scp": null,
+  "fighter": null,
   "posted": [
     {
       "date": "2026-12-13",
@@ -68,6 +68,12 @@
       "title": "I Put On Old 3D Glasses... The Room Wasn't Empty 😨 | SCP-178 #shorts",
       "video_url": "https://www.youtube.com/watch?v=paTk9nT9L2M",
       "publish_at": "2026-12-24T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "Gojo vs SCP-178: He Doesn't Need The 3D Glasses 👀 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=A9tJOxkaH0Y",
+      "publish_at": "2026-12-25T19:30:00+01:00"
     }
   ],
   "requests": {
