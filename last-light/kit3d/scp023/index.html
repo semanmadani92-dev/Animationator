@@ -1,0 +1,291 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #h,#c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<canvas id="h" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-023 "Black Shuck", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Lore shown on screen (scp-wiki SCP-023 by Pig_catapult): a large shaggy black canine, 1.5 m at the shoulder, bright orange-red
+// eyes, prominent teeth. Eye contact: that person OR a member of their immediate family dies exactly one year later, chosen at
+// random. The dead look unharmed but are packed with ash. Its sockets are filled with hard rubber inserts that burn out and are
+// changed one at a time, only after sunset. It is kept at a "crossroads". Reflective surfaces are banned near it (Incident 023-27).
+// Hook format: first shot = its burning eyes. Last shot = his face in the same framing, the same fire inside his mouth.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const gCanvas = document.getElementById('g'), hx = document.getElementById('h').getContext('2d');
+const renderer = makeRenderer(gCanvas), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020304); scene.fog = new THREE.FogExp2(0x05070a, .05);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .02, 80);
+let seed = 23; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const cyl = (r1, r2, h, c, o, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), lam(c, o));
+const sph = (r, c, o, a = 8, b = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, a, b), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = cv; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k, k, k * 1.05], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x4a4e52) => put(parent, box(w, h, .14, c), x, y, z, ry);
+
+
+
+renderer.localClippingEnabled = true;
+const Y = V(0, 1, 0);
+// =========== the crossroads: two 3 m corridors crossing at the origin, a (false) door at each end ===========
+const XR = new THREE.Group(); scene.add(XR); const LEN = 6, HW = 1.5, HT = 3;
+const floorA = put(XR, tiles(3, 12, .3), 0, 0, 0), floorB = put(XR, tiles(4.5, 3, .3), 3.75, 0, 0), floorC = put(XR, tiles(4.5, 3, .3), -3.75, 0, 0);
+put(XR, box(3, .1, 12, 0x24272a), 0, HT + .05, 0); put(XR, box(12, .1, 3, 0x24272a), 0, HT + .06, 0);
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  put(XR, box(.14, HT, LEN - HW, 0x68707a), sx * (HW + .07), HT / 2, sz * (LEN + HW) / 2); put(XR, box(LEN - HW, HT, .14, 0x68707a), sx * (LEN + HW) / 2, HT / 2, sz * (HW + .07));
+  put(XR, box(.03, .14, LEN - HW, 0xb08a20), sx * (HW - .01), 1.0, sz * (LEN + HW) / 2); put(XR, box(LEN - HW, .14, .03, 0xb08a20), sx * (LEN + HW) / 2, 1.0, sz * (HW - .01)); }
+for (const [x, z, ry] of [[0, LEN, Math.PI], [0, -LEN, 0], [LEN, 0, -Math.PI / 2], [-LEN, 0, Math.PI / 2]]) { const g = new THREE.Group(); put(XR, g, x, 0, z, ry);
+  put(g, box(3, HT, .1, 0x5c646e), 0, HT / 2, 0); put(g, box(1.2, 2.2, .1, 0x2e353c), 0, 1.1, .06); put(g, box(.06, .2, .08, 0xc0c4c8), .45, 1.05, .14); put(g, sign(['NO MIRRORS · NO SCREENS'], 1.9, .24, '#8a1616', '#ffffff', 'bold 34px Inter, Arial'), 0, 2.5, .08); }
+const lamps = [[0, 0], [0, 4], [0, -4], [4, 0], [-4, 0]].map(([x, z]) => { const l = new THREE.PointLight(0xe8f0ff, 5, 8, 1.1); l.position.set(x, 2.7, z); XR.add(l); const m = box(1.1, .04, .3, 0xf0f4ff, { emissive: 0xc0c8d8 }); put(XR, m, x, HT - .03, z); return [l, m]; });
+const hemi = new THREE.HemisphereLight(0x9aa6b8, 0x1c1a18, .8); scene.add(hemi);
+const key = new THREE.SpotLight(0xe8eeff, 0, 9, .6, .6, 1.1); scene.add(key, key.target); key.castShadow = true; key.shadow.mapSize.set(512, 512); key.shadow.bias = -.002;
+const rim = new THREE.PointLight(0x8fb4ff, 0, 7, 1); scene.add(rim); const rim2 = new THREE.PointLight(0x8fb4ff, 0, 7, 1); scene.add(rim2);
+const fire = new THREE.PointLight(0xff5a14, 0, 6, 1.2); scene.add(fire);
+
+function seg(m, a, b) { const d = b.clone().sub(a), L = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.scale.set(1, Math.max(L, .001), 1); }
+function ik(S, T, la, lb, pole) { const dv = T.clone().sub(S), d = Math.min(dv.length(), (la + lb) * .995); dv.normalize();
+  const along = (la * la - lb * lb + d * d) / (2 * d), hh = Math.sqrt(Math.max(la * la - along * along, 0)); const p = pole.clone().sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  return [S.clone().add(dv.clone().multiplyScalar(along)).add(p.multiplyScalar(hh)), S.clone().add(dv.multiplyScalar(d))]; }
+
+// =========== the dog: 1.5 m at the shoulder, shaggy black fur, faces +z ===========
+const FUR = lam(0x444650, { side: THREE.DoubleSide }), FUR2 = lam(0x343640), TOOTH = lam(0xf2ead2, { emissive: 0x2a261c }), GUM = lam(0x4a1410), SOCK = lam(0x080606);
+const glowTex = canvasTex(128, 128, (x, w) => { const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,210,120,1)'); g.addColorStop(.2, 'rgba(255,110,20,.75)'); g.addColorStop(.55, 'rgba(255,50,0,.2)'); g.addColorStop(1, 'rgba(255,30,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
+const halo = (s) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); m.scale.setScalar(s); return m; };
+function tufts(parent, n, at, len, wid = .05) { const g = new THREE.ConeGeometry(wid, 1, 4, 1, true); g.translate(0, .42, 0); const im = new THREE.InstancedMesh(g, FUR, n), m = new THREE.Matrix4(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) { const [p, d] = at(R(), R()); d.add(V(R() - .5, R() - .5, R() - .5).multiplyScalar(.45)).normalize(); const L = len * (.7 + R() * .7); m.compose(p, new THREE.Quaternion().setFromUnitVectors(Y, d), V(.8 + R() * .5, L, .8 + R() * .5)); im.setMatrixAt(i, m); im.setColorAt(i, c.setScalar(.6 + R() * .8)); }
+  im.castShadow = true; im.frustumCulled = false; parent.add(im); return im; }
+function makeDog() {
+  const g = new THREE.Group(), body = new THREE.Group(), neck = new THREE.Group(), head = new THREE.Group(), jaw = new THREE.Group(), tail = new THREE.Group(); scene.add(g); g.add(body); body.add(neck, tail); neck.add(head); head.add(jaw);
+  const ell = (par, rx, ry, rz, x, y, z, mat = FUR2, rot = 0) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat); m.scale.set(rx, ry, rz); m.position.set(x, y, z); m.rotation.x = rot; m.castShadow = true; par.add(m); return m; };
+  const furE = (par, rx, ry, rz, x, y, z, n, len, flow, skip) => tufts(par, n, (a, b) => { let p, d, k = 0; do { const u = Math.acos(1 - 2 * a), w = b * Math.PI * 2; d = V(Math.sin(u) * Math.cos(w), Math.cos(u), Math.sin(u) * Math.sin(w)); p = V(x + d.x * rx * .93, y + d.y * ry * .93, z + d.z * rz * .93); a = R(); b = R(); } while (skip && skip(p) && ++k < 40); return [p, V(d.x / rx, d.y / ry, d.z / rz).normalize().multiplyScalar(.55).add(flow)]; }, len);
+  // body
+  ell(body, .3, .37, .48, 0, 1.14, .36); ell(body, .25, .3, .55, 0, 1.13, -.2); ell(body, .26, .31, .32, 0, 1.12, -.58);
+  furE(body, .3, .37, .48, 0, 1.14, .36, 420, .2, V(0, -.35, -.75)); furE(body, .25, .3, .55, 0, 1.13, -.2, 300, .2, V(0, -.4, -.75)); furE(body, .26, .31, .32, 0, 1.12, -.58, 220, .2, V(0, -.45, -.6));
+  tufts(body, 90, (a) => [V((R() - .5) * .16, 1.47 - .1 * a, .55 - a * 1.35), V(0, .6, -.7)], .24, .05); // the ridge of the back
+  // neck (pivot at the shoulders) and head (pivot at the skull)
+  neck.position.set(0, 1.28, .62); const nk = ell(neck, .21, .24, .38, 0, .17, .16, FUR2, -.75); furE(neck, .24, .26, .36, 0, .16, .14, 420, .24, V(0, -.7, -.55));
+  head.position.set(0, .42, .36);
+  ell(head, .16, .155, .19, 0, 0, 0); const fz = p => p.z > .06; furE(head, .165, .16, .19, 0, 0, 0, 230, .13, V(0, .05, -.9), fz);
+  const sn = new THREE.Mesh(new THREE.CylinderGeometry(.062, .115, .3, 7), FUR2); sn.rotation.x = Math.PI / 2 + .12; sn.scale.set(1, 1, .8); sn.position.set(0, -.035, .27); sn.castShadow = true; head.add(sn);
+  tufts(head, 70, (a, b) => { const s = R() < .5 ? -1 : 1; return [V(s * (.1 - b * .035), -.05 + a * .05, .16 + b * .16), V(s * .6, -.1, -.9)]; }, .06, .02);
+  ell(head, .038, .03, .03, 0, .0, .425, lam(0x050506)); // nose
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(.065, .2, 4), FUR2); ear.position.set(s * .11, .17, -.04); ear.rotation.set(-.35, 0, -s * .35); ear.castShadow = true; head.add(ear);
+    const br = ell(head, .055, .022, .05, s * .075, .09, .135, FUR2); br.rotation.z = s * .5; }
+  // teeth: upper ones on the skull, lower ones on the jaw
+  const teeth = (par, y, dir, z0) => { for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const u = i / 6, L = i === 5 ? .085 : .038, m = new THREE.Mesh(new THREE.ConeGeometry(.0105, L * .8, 4), TOOTH); m.position.set(s * lerp(.088, .042, u), y - dir * -L / 2 + lerp(0, -.012, u) * 1, z0 + u * .22); if (dir < 0) m.rotation.x = Math.PI; par.add(m); } };
+  teeth(head, -.105, -1, .19);
+  jaw.position.set(0, -.085, .1); const jw = new THREE.Mesh(new THREE.CylinderGeometry(.045, .085, .28, 6), FUR2); jw.rotation.x = Math.PI / 2; jw.scale.set(1, 1, .42); jw.position.set(0, -.045, .15); jaw.add(jw); const gm = new THREE.Mesh(new THREE.BoxGeometry(.1, .012, .24), GUM); gm.position.set(0, -.008, .15); jaw.add(gm); teeth(jaw, -.015, 1, .1);
+  tufts(jaw, 60, (a, b) => [V((b - .5) * .12, -.07, .02 + a * .2), V(0, -.8, -.6)], .1, .025);
+  // eyes: dark sockets, the burning eyes, the rubber plugs
+  const eyes = [], plugs = [], halos = [], embers = [];
+  for (const s of [-1, 1]) { ell(head, .046, .04, .03, s * .078, .045, .15, SOCK); const e = new THREE.Mesh(new THREE.SphereGeometry(.029, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff7a1c, fog: false })); e.position.set(s * .08, .045, .168); e.scale.set(1.15, .85, .6); head.add(e); eyes.push(e);
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(.041, 9, 7), new THREE.MeshLambertMaterial({ color: 0x3c4048, flatShading: true })); pu.position.set(s * .08, .045, .165); head.add(pu); plugs.push(pu);
+    const h = halo(.3); h.position.set(s * .085, .045, .23); head.add(h); halos.push(h); }
+  // tail
+  tail.position.set(0, 1.22, -.84); tufts(tail, 130, a => [V((R() - .5) * .06, -a * .55, -a * .28), V((R() - .5) * .3, -.8, -.5)], .2, .045);
+  const legs = [[.19, .5, 1], [-.19, .5, 1], [.18, -.6, 0], [-.18, -.6, 0]].map(([x, z, fr]) => { const mk = (a, b) => { const q = new THREE.CylinderGeometry(b, a, 1, 7); q.translate(0, .5, 0); const m = new THREE.Mesh(q, FUR2); m.castShadow = true; g.add(m); return m; };
+    const up = mk(fr ? .12 : .15, .075), lo = mk(.075, .05), last = mk(.05, .05), paw = ell(g, .075, .05, .11, 0, 0, 0); const f = [up, lo].map((m, k) => tufts(m, k ? 45 : 70, (a, b) => [V(Math.cos(b * 6.28) * (k ? .05 : .1), a * .9, Math.sin(b * 6.28) * (k ? .05 : .1)), V(Math.cos(b * 6.28) * .5, 1, Math.sin(b * 6.28) * .5 - .2)], k ? .12 : .15, .03));
+    return { x, z, fr, up, lo, last, paw }; });
+  return { g, body, neck, head, jaw, tail, eyes, plugs, halos, legs };
+}
+// o: {walk (phase), neckP (down +), headP, headY, headR, jaw, eye (0..1 glow), plug [0..1 per eye], bob}
+function poseDog(D, x, z, yaw, t, o = {}) {
+  D.g.visible = true; D.g.position.set(x, o.y || 0, z); D.g.rotation.set(0, yaw, 0); const br = Math.sin(t * 2.2) * .008, w = o.walk;
+  D.body.position.y = br + (w != null ? Math.abs(Math.sin(w)) * .025 : 0) - (o.crouch || 0);
+  D.neck.rotation.set((o.neckP || 0) + br, o.neckY || 0, 0); D.head.rotation.set(o.headP || 0, o.headY || 0, o.headR || 0); D.jaw.rotation.x = o.jaw || 0; D.tail.rotation.set(-.15, .18 * Math.sin(t * 1.7), 0);
+  const e = o.eye == null ? 1 : o.eye, fl = .88 + .12 * Math.sin(t * 23) * Math.sin(t * 7.3), plug = o.plug || [0, 0];
+  D.eyes.forEach((m, i) => { m.visible = plug[i] < .5 && e > .02; m.material.color.setRGB(1, .42 * fl, .07 * fl); m.scale.set(1.15, .85 * Math.min(1, e + .1), .6); });
+  D.halos.forEach((h, i) => { const k = plug[i] < .5 ? e : (o.heat || 0) * .7; h.visible = k > .02; h.material.opacity = Math.min(1, k * fl); h.scale.setScalar((o.halo || .26) * (.8 + .3 * k)); });
+  D.plugs.forEach((p, i) => { p.visible = plug[i] >= .5; const h = o.heat || 0; p.material.emissive.setRGB(1.0 * h * fl, .28 * h * h * fl, .02 * h); p.scale.set(1 - .1 * h, 1 - .3 * h, 1); p.position.y = .045 - .012 * h; });
+  D.legs.forEach((l, i) => { const ph = w == null ? 0 : w + [0, Math.PI, Math.PI, 0][i], st = w == null ? 0 : Math.sin(ph) * .26, up = w == null ? 0 : Math.max(0, Math.cos(ph)) * .13, foot = V(l.x, .05 + up, l.z + st + (l.fr ? .06 : -.02)), S = V(l.x, 1.08 + D.body.position.y, l.z);
+    if (l.fr) { const an = foot.clone().add(V(0, .16, -.02)), [k, a] = ik(S, an, .48, .46, V(0, 0, -1)); seg(l.up, S, k); seg(l.lo, k, a); seg(l.last, a, foot); }
+    else { const hock = foot.clone().add(V(0, .34, -.14)), [k, a] = ik(S, hock, .42, .42, V(0, 0, 1)); seg(l.up, S, k); seg(l.lo, k, a); seg(l.last, a, foot); }
+    l.paw.position.copy(foot).add(V(0, 0, .05)); });
+  D.g.updateMatrixWorld(true);
+}
+const dog = makeDog(), dog2 = makeDog();
+
+// =========== a cell with a bunk and a calendar (z -8 side, far away from the crossroads) ===========
+const CELL = new THREE.Group(); scene.add(CELL); const CX = 30; CELL.position.x = CX;
+put(CELL, tiles(3.4, 4, .26), 0, 0, 0); for (const [w, x, z, ry] of [[3.4, 0, -1.6, 0], [4, -1.7, 0, Math.PI / 2], [4, 1.7, 0, Math.PI / 2]]) wall(CELL, w, 3, x, 1.5, z, ry, 0x59616b); put(CELL, box(3.4, .1, 4, 0x202326), 0, 3.05, 0);
+put(CELL, box(1.9, .12, .8, 0x3a4046), 0, .4, -1.1); put(CELL, box(1.86, .12, .76, 0x8a8f86), 0, .5, -1.1); for (const x of [-.9, .9]) put(CELL, box(.06, .4, .7, 0x2a3036), x, .2, -1.1); put(CELL, box(.4, .1, .6, 0xc8c8c0), -.7, .6, -1.1);
+const CAL = canvasTex(512, 640, () => {}); let calN = -1;
+function paintCal(n) { if (n === calN) return; calN = n; const cv = CAL.userData.cv, x = cv.getContext('2d'); x.fillStyle = '#efe9da'; x.fillRect(0, 0, 512, 640); x.fillStyle = '#8a1616'; x.fillRect(0, 0, 512, 110); x.fillStyle = '#fff'; x.font = 'bold 64px Inter, Arial'; x.textAlign = 'center'; x.fillText('1 YEAR', 256, 78); x.lineWidth = 9;
+  for (let i = 0; i < 30; i++) { const cx = 50 + (i % 6) * 82, cy = 165 + Math.floor(i / 6) * 95; x.fillStyle = '#4a463e'; x.font = '34px Inter, Arial'; x.fillText(String(i + 1), cx, cy + 12); if (i < n) { x.strokeStyle = '#b01818'; x.beginPath(); x.moveTo(cx - 28, cy - 28); x.lineTo(cx + 28, cy + 28); x.moveTo(cx + 28, cy - 28); x.lineTo(cx - 28, cy + 28); x.stroke(); } }
+  x.strokeStyle = '#e01010'; x.lineWidth = 11; x.beginPath(); x.arc(50 + 5 * 82, 165 + 4 * 95, 42, 0, 7); x.stroke(); CAL.needsUpdate = true; }
+const cal = new THREE.Mesh(new THREE.PlaneGeometry(.72, .9), new THREE.MeshLambertMaterial({ map: CAL })); put(CELL, cal, .55, 1.75, -1.51);
+
+// =========== autopsy table ===========
+const MOR = new THREE.Group(); scene.add(MOR); const MX = 60; MOR.position.x = MX;
+put(MOR, tiles(6, 6, .24), 0, 0, 0); put(MOR, box(.86, .06, 2.3, 0xa8b0b8), 0, .87, 0); for (const sx of [-1, 1]) put(MOR, box(.03, .1, 2.3, 0xc0c8d0), sx * .43, .92, 0); put(MOR, box(.3, .85, .5, 0x5a626a), 0, .43, 0);
+const MY = .98; const scanBar = put(MOR, box(1.2, .03, .03, 0xffa040, { emissive: 0xff8020 }), 0, 1.32, 0); const scanL = new THREE.PointLight(0xff8a30, 0, 2.5, 1); MOR.add(scanL);
+// =========== family portrait backdrop ===========
+const FAM = new THREE.Group(); scene.add(FAM); const FX = 90; FAM.position.x = FX; put(FAM, tiles(8, 6, .3), 0, 0, 0); put(FAM, box(8, 4, .1, 0x6a5038), 0, 2, -1.2);
+const spot = new THREE.SpotLight(0xffc890, 0, 8, .2, .5, 1); scene.add(spot, spot.target);
+
+// =========== people ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }), sub = makeHuman(lib, { number: 'D-6021', skin: 0xb98a6a }), ashH = makeHuman(lib, { number: null });
+const fam = [[0x3f5f8a, 0xc99a7c], [0x8a3f55, 0xd2a88c], [0x4f7a4a, 0xc99a7c], [0x8a7a3a, 0xd2a88c]].map(([suit, skin]) => makeHuman(lib, { suit, skin, number: null }));
+for (const h of [me, sub, ashH, ...fam]) scene.add(shadowy(h.root));
+const clipA = new THREE.Plane(V(0, 0, 1), 0), clipB = new THREE.Plane(V(0, 0, -1), 0); // moved with the scanner
+ashH.root.traverse(n => { if (n.isMesh && !n.isSkinnedMesh) n.visible = false; if (n.isSkinnedMesh) { const c = n.geometry.attributes.color; for (let i = 0; i < c.count; i++) { const hot = R() < .13, k = .1 + R() * .22; hot ? c.setXYZ(i, 1, .28 + R() * .2, .04) : c.setXYZ(i, k, k * .97, k * .93); } n.material = new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: [clipB] }); } });
+const subMats = new Set(); sub.root.traverse(n => { if (n.isMesh) subMats.add(n.material); });
+function aim(b, childW, targetW) {
+  const p = b.getWorldPosition(V(0, 0, 0)), q = new THREE.Quaternion().setFromUnitVectors(childW.clone().sub(p).normalize(), targetW.clone().sub(p).normalize());
+  const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); b.updateMatrixWorld(true);
+}
+function armTo(h, s, T) {
+  h.root.updateMatrixWorld(true);
+  const ua = h.bone('upperarm_' + s), la = h.bone('lowerarm_' + s), hd = h.bone('hand_' + s);
+  const S = ua.getWorldPosition(V(0, 0, 0)), E = la.getWorldPosition(V(0, 0, 0)), Hn = hd.getWorldPosition(V(0, 0, 0));
+  const a = E.distanceTo(S), b = Hn.distanceTo(E), dv = T.clone().sub(S), d = Math.min(dv.length(), (a + b) * .995); dv.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(a * a - along * along, 0));
+  const side = V(s === 'r' ? -1 : 1, 0, 0).applyQuaternion(h.root.quaternion);
+  let pole = V(0, -1, 0).add(side.multiplyScalar(.6)); pole.sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  aim(ua, E, S.clone().add(dv.clone().multiplyScalar(along)).add(pole.multiplyScalar(hh)));
+  aim(la, hd.getWorldPosition(V(0, 0, 0)), S.clone().add(dv.multiplyScalar(d)));
+}
+
+
+// lay a body flat on its back: legs straight, arms at its sides (the idle pose would sink a leg into the table)
+function layFlat(h) { const w = n => h.bone(n).getWorldPosition(V(0, 0, 0)); for (const s of ['l', 'r']) { const sx = s === 'l' ? 1 : -1, hip = w('thigh_' + s), y = MY;
+    aim(h.bone('thigh_' + s), w('calf_' + s), V(hip.x + sx * .05, y, hip.z + .45)); aim(h.bone('calf_' + s), w('foot_' + s), V(hip.x + sx * .09, y - .01, hip.z + .95));
+    const sh = w('upperarm_' + s); aim(h.bone('upperarm_' + s), w('lowerarm_' + s), V(sh.x + sx * .1, y + .02, sh.z + .3)); aim(h.bone('lowerarm_' + s), w('hand_' + s), V(sh.x + sx * .12, y + .02, sh.z + .6)); } }
+// falling ash: a deterministic cloud around a point
+const ASHN = 160, ashI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: false }), ASHN); ashI.frustumCulled = false; scene.add(ashI); { const c = new THREE.Color(); for (let i = 0; i < ASHN; i++) ashI.setColorAt(i, R() < .16 ? c.setRGB(1, .35, .06) : c.setScalar(.18 + R() * .4)); }
+const ashR = Array.from({ length: ASHN }, () => [R(), R(), R(), R(), R()]);
+function ash(c, sp, t, o = {}) { ashI.visible = true; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = Math.round(ASHN * (o.n == null ? 1 : o.n)); ashI.count = Math.max(1, n); const vy = o.vy == null ? -.35 : o.vy;
+  for (let i = 0; i < n; i++) { const [a, b, d, e, f] = ashR[i], life = (t * (.4 + e * .4) + f) % 1, y = o.burst != null ? (b * .5 + .6 * o.burst * (.4 + e)) * sp.y - .8 * o.burst * o.burst * e : (vy < 0 ? .5 - life : life - .5) * 2 * sp.y, k = o.burst != null ? .4 + 1.6 * o.burst : 1;
+    q.setFromEuler(new THREE.Euler(t * 2 * a + i, t * 3 * b, i)); m.compose(V(c.x + (a - .5) * 2 * sp.x * k + .04 * Math.sin(t * 2 + i), c.y + y, c.z + (d - .5) * 2 * sp.z * k), q, V(1, 1, 1).multiplyScalar((o.s || .018) * (.5 + e))); ashI.setMatrixAt(i, m); } ashI.instanceMatrix.needsUpdate = true; }
+// the puddle: a hole in a dark floor sheet; below it hangs an upside-down copy of the scene's dog
+const pudShape = new THREE.Shape(); pudShape.moveTo(-3, -3); pudShape.lineTo(3, -3); pudShape.lineTo(3, 3); pudShape.lineTo(-3, 3); const hole = new THREE.Path(); for (let i = 0; i <= 26; i++) { const a = i / 26 * Math.PI * 2, r = .33 * (1 + .12 * Math.sin(a * 3 + 1) + .08 * Math.sin(a * 5)); hole[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * 1.05, Math.sin(a) * r * 1.35); } pudShape.holes.push(hole);
+const pud = new THREE.Mesh(new THREE.ShapeGeometry(pudShape), lam(0x767c86, { side: THREE.DoubleSide })); pud.rotation.x = -Math.PI / 2; scene.add(pud);
+const film = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7), new THREE.MeshBasicMaterial({ color: 0x31465c, transparent: true, opacity: .22, depthWrite: false })); film.rotation.x = -Math.PI / 2; scene.add(film);
+const drops = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 28), new THREE.MeshBasicMaterial({ color: 0xbfd4ea, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; scene.add(m); return m; });
+// tongs with a fresh rubber plug
+const tongs = new THREE.Group(); scene.add(tongs); for (const s of [-1, 1]) { const m = box(.012, .012, .4, 0xb8c0c8); m.position.set(s * .025, 0, .2); m.rotation.y = -s * .05; tongs.add(m); } const plugN = sph(.042, 0x3c4048, {}, 9, 7); plugN.position.z = .4; tongs.add(plugN);
+const mouthGlow = halo(.12); scene.add(mouthGlow);
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re);
+  const tEnd = L('11').end, order = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'], names = { '01': 'eyes', '02': 'hall', '03': 'look', '04': 'year', '05': 'family', '06': 'autopsy', '07': 'plugs', '08': 'job', '09': 'puddle', '10': 'cell', '11': 'last' };
+  let shot = 'eyes'; for (const id of order) if (id !== '01' && t >= L(id).start - .05) shot = names[id];
+  const id = Object.keys(names).find(k => names[k] === shot), s0 = shot === 'eyes' ? 0 : L(id).start - .05, u = prog(id), st = t - s0;
+  for (const h of [me, sub, ashH, ...fam]) h.root.visible = false; for (const m of subMats) m.clippingPlanes = null;
+  dog.g.visible = dog2.g.visible = false; dog.g.scale.y = 1; ashI.visible = false; pud.visible = film.visible = tongs.visible = mouthGlow.visible = false; drops.forEach(d => d.visible = false);
+  XR.visible = ['eyes', 'hall', 'look', 'plugs', 'job', 'puddle'].includes(shot); floorA.visible = shot !== 'puddle'; CELL.visible = shot === 'cell' || shot === 'last'; MOR.visible = shot === 'autopsy'; FAM.visible = shot === 'family' || shot === 'year';
+  key.intensity = rim.intensity = rim2.intensity = fire.intensity = scanL.intensity = spot.intensity = 0; hemi.intensity = .8; for (const [l, m] of lamps) { l.intensity = 3; m.material.emissive.setHex(0xc0c8d8); }
+  const dark = (k = .5) => { for (const [l, m] of lamps) { l.intensity = k; m.material.emissive.setHex(0x202428); } };
+  let p = V(0, 1.6, 3), look = V(0, 1.5, 0), fov = 50, burn = 0, shake = 0, roll = 0; scene.fog.density = .05;
+  const stand = (h, x, z, yaw, segs, f, tears = 0) => { h.root.visible = true; h.root.position.set(x, 0, z); h.root.rotation.set(0, yaw, 0); pose(h, segs, t, .15); setFear(h, f, t, tears); bodyFear(h, f * .7, t); h.root.updateMatrixWorld(true); };
+  const hpos = (h, n = 'Head') => h.bone(n).getWorldPosition(V(0, 0, 0)), shut = h => h.face.eyes.forEach(e => { e.scale.y *= .14; });
+  const eyeP = (i = 0) => dog.eyes[i].getWorldPosition(V(0, 0, 0));
+
+  if (shot === 'eyes') {
+    // ---------- cold open: the head comes up out of the dark and the eyes open
+    const k = ease(clamp(t / .5)), g = clamp(.5 + t / .25), ln_ = ease(clamp(t / (L('02').start)));
+    dark(.15); hemi.intensity = .35; poseDog(dog, 0, -1.0, 0, t, { neckP: lerp(.22, .1, k), headP: lerp(.18, .02, k), headR: .06 * Math.sin(t * 2), jaw: lerp(.05, .42, ease(clamp((t - .5) / .5))) + .02 * Math.sin(t * 31), eye: g, halo: .34 });
+    const h = dog.head.getWorldPosition(V(0, 0, 0)); rim.intensity = 5; rim.position.set(-1.1, 2.3, -.6); rim2.intensity = 5; rim2.position.set(1.2, 2.0, -.5); key.intensity = 7; key.position.set(.5, 1.2, 2); key.target.position.copy(h); fire.intensity = 1.6 * g; fire.position.copy(h).add(V(0, .0, .5));
+    p = V(0, 1.62, lerp(1.35, .98, ln_)); look = V(0, h.y - .03, h.z); fov = 46; shake = .003; burn = .12; ash(V(0, 1.6, .1), V(.6, .9, .4), t, { n: .4, vy: .3, s: .012 });
+  } else if (shot === 'hall') {
+    // ---------- it walks past him at the crossroads: as tall as his chest at the shoulder
+    const z = lerp(-1.9, .1, u); dark(1.6); stand(me, -.62, .35, .9, [{ clip: 'Idle_Loop', t0: 0 }], .8); me.root.rotation.y = Math.PI * .75; me.root.updateMatrixWorld(true);
+    poseDog(dog, .38, z, 0, t, { walk: t * 4.2, neckP: .2, headP: .1, headY: .12 * Math.sin(t * 1.5), jaw: .15, eye: 1, halo: .3 });
+    rim.intensity = 7; rim.position.set(1.2, 2.4, z - 1.4); rim2.intensity = 5; rim2.position.set(-1.2, 2.2, z - 1.2); key.intensity = 16; key.position.set(-.8, 2.5, 3.6); key.target.position.set(.2, 1.1, 0); fire.intensity = 2; fire.position.copy(eyeP()).add(V(0, 0, .4));
+    p = V(lerp(.15, -.05, u), lerp(.95, 1.15, u), lerp(3.5, 3.1, u)); look = V(-.12, 1.2, -.2); fov = 56;
+  } else if (shot === 'look') {
+    // ---------- D-6021 meets its eyes. And nothing happens: it just walks off
+    const nT = W_('03', /nothing/i), a = ease(clamp((t - nT + .1) / .8)); stand(sub, -.58, .1, Math.PI / 2 - .35, [{ clip: 'Idle_Loop', t0: 0 }, { clip: 'Idle_No_Loop', t0: nT + .15 }], t < nT ? .9 : .25);
+    const w = t > nT ? (t - nT) * 5 : null; poseDog(dog, lerp(1.32, .55, a), .1 - (w == null ? 0 : (t - nT) * 1.5 + .3 * a), -Math.PI / 2 - 1.55 * a, t, { walk: w, neckP: .22, headP: .05, headY: 0, jaw: t < nT ? .18 : .05, eye: 1, halo: .32 });
+    const m = t < nT ? 1 : 1 - a; fire.intensity = 3.5 * m; fire.position.set(-.2, 1.65, .25); dark(1.4); key.intensity = 15; key.position.set(-.5, 2.6, 3.4); key.target.position.set(0, 1.4, 0); rim.intensity = 6; rim.position.set(1.4, 2.5, -1.2); rim2.intensity = 3; rim2.position.set(-1.3, 2.4, -1);
+    p = V(lerp(.0, .04, u), 1.6, lerp(3.1, 2.8, u)); look = V(0, 1.38, 0); fov = 54; burn = .12 * m;
+  } else if (shot === 'year') {
+    // ---------- the year races by; on day 365 he drops, and ash comes out
+    const dT = W_('04', /die/i), d = clamp((t - dT) / .1), y0 = W_('04', /today/i); const day = Math.floor((t - s0) * 9), act = ['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop', 'Yes', 'Idle_Loop', 'Consume'][Math.floor(day / 3) % 6];
+    stand(sub, FX, .3, .1 * Math.sin(day), t < dT ? [{ clip: act, t0: 0, offset: day * .07 }] : [{ clip: 'Idle_Loop', t0: 0 }, { clip: 'Death01', t0: dT, hold: true, speed: 1.15 }], t < dT ? .1 : 1);
+    const n = t < dT ? .5 + .5 * Math.sin((t - s0) * 30) : .35; hemi.intensity = lerp(.9, 1.6, n); key.intensity = lerp(12, 26, n); key.color.setRGB(1, lerp(.7, .96, n), lerp(.45, .9, n)); key.position.set(FX + lerp(-2.4, 2.4, ((t - s0) * 4.8) % 1), 3, 3.2); key.target.position.set(FX, 1, 0);
+    if (t > dT) { const c = hpos(sub, 'spine_03'); ash(c, V(.45, .8, .45), t, { burst: Math.min(1.1, (t - dT) * 1.1), n: .9, s: .03 }); burn = .15; fire.intensity = 3 * clamp(1 - (t - dT) / .6); fire.position.copy(c).add(V(0, .2, .6)); }
+    p = V(FX + .1, lerp(1.45, 1.3, u), lerp(3.4, 3.1, u)); look = V(FX, t < dT ? 1.05 : lerp(1.05, .7, ease(clamp((t - dT) / .7))), .2); fov = 52;
+  } else if (shot === 'family') {
+    // ---------- a family portrait: the light hops from one to the next and stops
+    const fT = W_('05', /family/i), hop = Math.floor((t - s0) * 7), pick = t < fT ? [0, 2, 1, 3, 0, 3, 1, 2][hop % 8] : 1, dead = clamp((t - fT - .15) / .2); fam.forEach((h, i) => { const x = FX + (i - 1.5) * .46; stand(h, x, i % 2 ? .1 : -.25, -(i - 1.5) * .12, i === 1 && dead > 0 ? [{ clip: 'Idle_Loop', t0: 0 }, { clip: 'Death01', t0: fT + .15, hold: true, speed: 1.1 }] : [{ clip: ['Idle_Loop', 'Idle_FoldArms_Loop', 'Idle_Talking_Loop', 'Idle_Loop'][i], t0: -i * .7 }], i === 1 && dead ? 1 : t > fT + .4 ? .9 : 0); });
+    hemi.intensity = .9; key.intensity = 9; key.color.setRGB(1, .85, .65); key.position.set(FX, 2.8, 4); key.target.position.set(FX, 1.2, 0); const X = FX + (pick - 1.5) * .46; spot.intensity = 45; spot.color.setHex(t < fT ? 0xffd8a0 : 0xff4a18); spot.position.set(X, 3.6, 2.6); spot.target.position.set(X, 1.2, 0);
+    if (dead > 0) { const c = hpos(fam[1], 'spine_03'); ash(c, V(.35, .7, .35), t, { burst: Math.min(1, t - fT - .15), n: .6, s: .03 }); }
+    p = V(FX + lerp(-.12, .12, u), 1.45, lerp(4.4, 4.1, u)); look = V(FX + .06, 1.12, 0); fov = 53;
+  } else if (shot === 'autopsy') {
+    // ---------- outside: not a scratch. The scanner sweeps down: under the skin it is all ash and embers
+    const iT = W_('06', /inside/i), k = ease(clamp((t - iT + .15) / 1.1)), z = lerp(-1.15, 1.2, k); for (const h of [sub, ashH]) { h.root.visible = true; h.root.position.set(MX, .99, .92); h.root.rotation.set(-Math.PI / 2, 0, 0); pose(h, [{ clip: 'Idle_Loop', t0: t }], t); h.root.updateMatrixWorld(true); layFlat(h); }
+    setFear(sub, 0, t); shut(sub); clipA.constant = -z; clipB.constant = z; for (const m of subMats) m.clippingPlanes = [clipA]; ashH.root.visible = k > 0;
+    scanBar.visible = k > 0 && k < 1; scanBar.position.z = z; scanL.position.set(0, 1.5, z); scanL.intensity = scanBar.visible ? 3 : 0; hemi.intensity = .7; key.color.setHex(0xe8eeff); key.intensity = lerp(12, 5, k); key.position.set(MX + .8, 3.4, .4); key.target.position.set(MX, .9, 0);
+    if (k > .3) ash(V(MX, 1.45, -.1), V(.35, .45, .8), t, { n: .5 * k, vy: .3, s: .014 });
+    p = V(MX + lerp(.35, .12, u), lerp(2.75, 2.55, u), lerp(1.55, 1.2, u)); look = V(MX, .95, -.08); fov = 50; burn = .12 * k;
+  } else if (shot === 'plugs') {
+    // ---------- rubber plugs in both sockets. They start to glow and burn through
+    const bT = W_('07', /burn/i), h = ease(clamp((t - bT + 1.0) / 1.5)); dark(1.4); poseDog(dog, 0, -1.0, 0, t, { neckP: .15, headP: .05, headY: .16 * Math.sin(t * 1.4), jaw: .08 + .15 * h, plug: [1, 1], heat: h, halo: .3 });
+    const c = dog.head.getWorldPosition(V(0, 0, 0)); rim.intensity = 5; rim.position.set(-1.1, 2.4, -.7); rim2.intensity = 5; rim2.position.set(1.2, 2.2, -.7); key.intensity = 13; key.position.set(-.5, 2.0, 1.6); key.target.position.copy(c); fire.intensity = 2 * h; fire.position.copy(c).add(V(0, .05, .5));
+    if (h > .2) ash(c.clone().add(V(0, .25, .25)), V(.18, .35, .12), t, { n: .45 * h, vy: .4, s: .012 }); p = V(lerp(.42, .22, u), 1.75, lerp(1.35, 1.05, u)); look = c.clone().add(V(0, -.06, .1)); fov = 48;
+  } else if (shot === 'job') {
+    // ---------- his job: eyes shut, face turned away, a fresh plug on tongs
+    const k = ease(clamp(st / 1.1)); dark(.7); poseDog(dog, 1.3, .1, -Math.PI / 2, t, { neckP: .3, headP: .02, jaw: .2 + .05 * Math.sin(t * 3), plug: [1, 0], heat: .15, eye: 1, halo: .32 });
+    stand(me, -.66, .15, Math.PI / 2 - .45, [{ clip: 'Idle_Loop', t0: 0 }], 1, .5); me.bone('Head').rotation.y -= .55; me.root.updateMatrixWorld(true); shut(me);
+    const e = eyeP(1), tip = e.clone().add(V(lerp(-.3, -.05, k), .0, .01)).add(V(0, .012 * Math.sin(t * 23), .01 * Math.sin(t * 19))), hand = tip.clone().add(V(-.36, -.12, .08)); armTo(me, 'r', hand.clone().add(V(-.06, -.01, 0)));
+    tongs.visible = true; tongs.position.copy(hand); tongs.lookAt(tip); fire.intensity = 3; fire.position.copy(e).add(V(-.35, 0, .2)); key.intensity = 13; key.position.set(-.8, 2.6, 2.8); key.target.position.set(-.2, 1.5, 0); rim.intensity = 6; rim.position.set(1.0, 2.5, -1.2); rim2.intensity = 3; rim2.position.set(-1.2, 2.3, -1);
+    p = V(lerp(-.1, -.06, u), 1.7, lerp(2.95, 2.65, u)); look = V(-.06, 1.42, .1); fov = 54; shake = .002;
+  } else if (shot === 'puddle') {
+    // ---------- "I never looked": he stares at the floor. The puddle: its burning face, looking right at us
+    const sT = W_('09', /but/i) - .08; dark(.8);
+    if (t < sT) { stand(me, 0, 0, 0, [{ clip: 'Idle_Loop', t0: 0 }], .9, .6); me.bone('Head').rotation.x += .55; me.root.updateMatrixWorld(true); const h = hpos(me); floorA.visible = true; key.intensity = 7; key.position.set(-.6, 1.2, 1.6); key.target.position.copy(h); fire.intensity = 2; fire.position.copy(h).add(V(.7, .1, .2)); p = V(.12, 1.22, .85); look = h.clone().add(V(0, .05, 0)); fov = 46; }
+    else { const v = t - sT, k = ease(clamp(v / 1.2)); pud.visible = film.visible = true; pud.position.set(0, .01, 1.3); film.position.set(0, .006, 1.3);
+      { const o = { neckP: lerp(1.1, .95, k), headP: lerp(-.25, .12, k), jaw: lerp(.1, .4, k), eye: 1, halo: .36 }; poseDog(dog2, 0, -.55, 0, t, o); poseDog(dog, 0, -.55, 0, t, o); } dog.g.scale.y = -1; key.intensity = 14; key.position.set(-1, 2.8, 2.6); key.target.position.set(0, 0, 1); dog.g.updateMatrixWorld(true); const c = dog.head.getWorldPosition(V(0, 0, 0)); hemi.intensity = 1.5; rim.intensity = 5; rim.position.set(-.9, c.y - .3, c.z + .3); rim2.intensity = 5; rim2.position.set(.9, c.y - .3, c.z + .3); fire.intensity = 2.5; fire.position.copy(c).add(V(0, .1, .5));
+      drops.forEach((d, i) => { const a = ((v * .8 + i / 3) % 1); d.visible = true; d.position.set(.1, .012, 1.3); d.scale.setScalar(.04 + a * .24); d.material.opacity = .35 * (1 - a); });
+      p = V(0, 1.5, lerp(2.6, 2.45, k)); look = V(0, 0, 1.3); fov = lerp(50, 40, k); roll = Math.PI; // seen from above there is no up: turn it so the face is upright
+      burn = .15; shake = .003; }
+  } else if (shot === 'cell') {
+    // ---------- a year later: his cell, the last day on the calendar
+    const tT = W_('10', /tonight/i); paintCal(t < tT ? 29 : 30); stand(me, CX - .35, -.62, .12, [{ clip: 'Sitting_Idle_Loop', t0: 0 }], .75, .3); me.root.position.y = .08; me.root.updateMatrixWorld(true); hemi.intensity = .55; key.color.setHex(0xe8eeff); key.intensity = 8; key.position.set(CX - .5, 2.7, 1.8); key.target.position.set(CX + .1, 1.2, -1);
+    if (t > tT) { me.bone('Head').rotation.y += .5 * ease(clamp((t - tT) / .3)); me.root.updateMatrixWorld(true); burn = .12; fire.intensity = 1.5; fire.position.set(CX + .55, 1.7, -.8); } p = V(CX + lerp(.12, .16, u), 1.5, lerp(2.0, 1.7, u)); look = V(CX + .08, 1.3, -1.1); fov = 52;
+  } else {
+    // ---------- same framing as the opening: ash on his breath, then the same fire inside him
+    const fT = W_('11', /family/i), k = ease(clamp((t - s0) / Math.max(.5, tEnd - s0))), g = ease(clamp((t - fT + .1) / .6)); paintCal(30); stand(me, CX, .1, 0, [{ clip: 'Idle_Loop', t0: 0 }], 1, .8 * (1 - g)); const h = hpos(me);
+    hemi.intensity = lerp(.5, .28, g); key.color.setHex(0xe8eeff); key.intensity = lerp(6, 3, g); key.position.set(CX - .6, 2.1, 1.8); key.target.position.copy(h); rim.intensity = 4; rim.position.set(CX + 1, 2.3, -.7);
+    me.face.eyes.forEach(e => e.material.color.setRGB(lerp(.08, 1, g), lerp(.065, .4, g), .05)); me.face.mouth.material.color.setRGB(lerp(.29, 1, g), lerp(.15, .35, g), lerp(.125, .04, g));
+    const mp = me.face.mouth.getWorldPosition(V(0, 0, 0)); mouthGlow.visible = g > 0; mouthGlow.position.copy(mp).add(V(0, 0, .04)); mouthGlow.scale.setScalar(.2 * g + .001); fire.intensity = .7 * g; fire.position.copy(mp).add(V(0, -.05, .3)); ash(mp.clone().add(V(0, -.12, .06)), V(.09, .22, .07), t, { n: .15 + .4 * k, s: .009 });
+    p = V(CX, h.y + .06, h.z + lerp(1.0, .72, k)); look = h.clone().add(V(0, .06, 0)); fov = 46; burn = .12 * g; shake = .002;
+  }
+  if (shot !== 'last') { me.face.eyes.forEach(e => e.material.color.setHex(0x15110e)); me.face.mouth.material.color.setHex(0x4a2620); }
+  if (!['year', 'family'].includes(shot)) key.color.setHex(0xe8eeff);
+  // ---------------- camera
+  p.add(V(Math.sin(t * 53) * shake, Math.sin(t * 47 + 1) * shake, 0)); cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(p); cam.lookAt(look); if (roll) cam.rotateZ(roll); cam.updateMatrixWorld(true);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.updateMatrixWorld(true); }
+  retro.u.burn.value = burn; hx.clearRect(0, 0, 1080, 1920); retro.render(scene, cam, t);
+  // ---------------- HUD
+  let hud = '', over = ''; const RED = '#ff6070', YEL = '#ffd060', GRN = '#80ff9a';
+  if (shot === 'hall') hud = title('SCP-023', 'EUCLID') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060') + T('1.5 M AT THE SHOULDER', 80, 450, 40, 1, 300, 5, 'start', YEL);
+  else if (shot === 'look') { const nT = W_('03', /nothing/i); hud = T('EYE CONTACT', 80, 330, 54, t < nT ? blink(t, 5) : .8, 400, 8, 'start', RED) + (t > nT ? T('EFFECT: NONE', 80, 410, 48, 1, 300, 8, 'start', GRN) : ''); }
+  else if (shot === 'year') { const dT = W_('04', /die/i), n = Math.round(1 + 364 * clamp((t - s0) / (dT - s0))); hud = T('DAY ' + n, 80, 360, 92, 1, 500, 8, 'start', n >= 365 ? RED : '#fff') + (t > dT + .2 ? T('EXACTLY 1 YEAR', 80, 440, 46, blink(t), 300, 6, 'start', RED) : ''); }
+  else if (shot === 'family') hud = T('WHO DIES?', 80, 330, 54, 1, 400, 8, 'start', YEL) + (t > W_('05', /family/i) ? T('PICKED AT RANDOM', 80, 410, 48, 1, 300, 6, 'start', RED) : '');
+  else if (shot === 'autopsy') { const iT = W_('06', /inside/i); hud = T('INJURIES: NONE', 80, 330, 46, 1, 300, 7, 'start', GRN) + (t > iT ? T('INSIDE: ASH', 80, 410, 60, blink(t), 400, 8, 'start', RED) : ''); }
+  else if (shot === 'plugs') hud = T('EYE INSERTS: RUBBER', 80, 330, 42, 1, 300, 6, 'start', YEL) + (t > W_('07', /burn/i) - .2 ? T('REPLACE NOW', 80, 410, 58, blink(t, 5), 400, 8, 'start', RED) : '');
+  else if (shot === 'job') hud = T('AFTER SUNSET ONLY', 80, 330, 42, 1, 300, 6, 'start', YEL) + T('ONE EYE AT A TIME', 80, 400, 42, 1, 300, 6, 'start', YEL);
+  else if (shot === 'puddle') hud = t > W_('09', /reflection/i) - .1 ? T('EYE CONTACT', 80, 330, 60, blink(t, 6), 400, 8, 'start', RED) : '';
+  else if (shot === 'cell') { const f = t > W_('10', /tonight/i); hud = T(f ? 'DAY 365' : 'DAY 364', 80, 340, 80, 1, 500, 8, 'start', f ? RED : '#fff'); }
+  else if (shot === 'last' && t < tEnd + .3) hud = T('FAMILY MEMBERS: 0', 80, 330, 46, 1, 300, 6, 'start', RED);
+  if (shot === 'family') over += `<rect x="30" y="30" width="${W - 60}" height="${H - 60}" fill="none" stroke="#8a6a34" stroke-width="44"/><rect x="58" y="58" width="${W - 116}" height="${H - 116}" fill="none" stroke="#d8b468" stroke-width="6"/>`;
+  if (shot === 'look' && st < .12) over += `<rect width="${W}" height="${H}" fill="#ff5a14" opacity=".2"/>`;
+  if (t >= tEnd + .45) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  document.getElementById('c').innerHTML = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".45"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+};
+</script></body></html>
