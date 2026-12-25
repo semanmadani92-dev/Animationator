@@ -1,7 +1,7 @@
 {
-  "next": "episode",
-  "scp": null,
-  "fighter": null,
+  "next": "fight",
+  "scp": "023",
+  "fighter": "Gojo",
   "posted": [
     {
       "date": "2026-12-13",
@@ -74,6 +74,12 @@
       "title": "Gojo vs SCP-178: He Doesn't Need The 3D Glasses 👀 #shorts",
       "video_url": "https://www.youtube.com/watch?v=A9tJOxkaH0Y",
       "publish_at": "2026-12-25T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-26",
+      "title": "I Looked In Its Eyes... I Have One Year Left 🔥 | SCP-023 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=_HfEkOGIhyE",
+      "publish_at": "2026-12-26T19:30:00+01:00"
     }
   ],
   "requests": {
@@ -95,6 +101,9 @@
     ],
     "006": [
       "UgxXIgcjXtZwbm3TDxt4AaABAg"
+    ],
+    "023": [
+      "UgxYwYNCihvQnEMFf6B4AaABAg"
     ]
   },
   "replied": [
@@ -106,7 +115,8 @@
     "Ugx1UTsxce7aIL4GEsp4AaABAg",
     "UgwYz-v6ARwz7Aw-OWF4AaABAg",
     "UgzGR5547aYhosnb9ct4AaABAg",
-    "UgxELt9skrx98CxH2bN4AaABAg"
+    "UgxELt9skrx98CxH2bN4AaABAg",
+    "UgxYwYNCihvQnEMFf6B4AaABAg"
   ],
   "skipped": [
     "UgzNsFpW_M00kU7rgml4AaABAg"

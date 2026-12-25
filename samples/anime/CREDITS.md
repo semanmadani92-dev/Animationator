@@ -46,3 +46,7 @@ The characters themselves (Goku, Naruto, Sukuna, Gojo, Megumi) are copyrighted b
 ## SCP-178 D-class episode (Last Light, Dec 2026)
 - Based on SCP-178 by 91stCataclysm, https://scp-wiki.wikidot.com/scp-178, CC BY-SA 3.0. The article's image is not used; the glasses, the creatures and the room are procedural.
 - Characters/animations: Quaternius (CC0). Sounds: "100 CC0 SFX", "80 CC0 creature SFX" and "13 swishes" (OpenGameArt, CC0). Narration: designed AI voice.
+
+## SCP-023 D-class episode (Last Light, Dec 2026)
+- Based on SCP-023 by Pig_catapult, https://scp-wiki.wikidot.com/scp-023, CC BY-SA 3.0. The article's image is not used; the dog, the crossroads and the props are procedural.
+- Characters/animations: Quaternius (CC0). Sounds: "100 CC0 SFX" and "80 CC0 creature SFX" (OpenGameArt, CC0). Narration: designed AI voice.
