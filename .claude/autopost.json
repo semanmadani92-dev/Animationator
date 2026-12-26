@@ -1,5 +1,5 @@
 {
-  "next": "fight",
+  "next": "episode",
   "scp": "023",
   "fighter": "Gojo",
   "posted": [
@@ -80,6 +80,12 @@
       "title": "I Looked In Its Eyes... I Have One Year Left 🔥 | SCP-023 #shorts",
       "video_url": "https://www.youtube.com/watch?v=_HfEkOGIhyE",
       "publish_at": "2026-12-26T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-27",
+      "title": "Gojo vs SCP-023: He Never Looked... But You Did 🔥 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=jll8rq7_O18",
+      "publish_at": "2026-12-27T19:30:00+01:00"
     }
   ],
   "requests": {
