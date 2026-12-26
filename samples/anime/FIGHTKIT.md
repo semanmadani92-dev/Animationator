@@ -112,3 +112,13 @@ curl -sLo h.7z $B/independent_nu_ljudbank-hits_and_punches.7z   # extract into h
 - Turning a hero in place: rotate `SEQ.carry(t)` by the fight direction, not by the current yaw, or he swings round the origin.
 - Speed: save the scene once (`VS_SAVE_BLEND`), run `check` next to it, then render the motion preview from the .blend in 3 ranges at the same time.
 - Dec 24 2026: 4 "remote" Haiku helpers landed on this same machine again. Test it in the helper's first step (does a scratch file of the main session exist?) before it renders anything.
+
+## A big four-legged opponent (`gojo_vs_023.py`)
+- The dog: rigid parts with ~25,000 bent fur strands (`fur`, `strands`: one mesh per part, combed along a flow direction). Looks shaggy up close and costs almost nothing to render (about 9 s a frame, 2 renders at once).
+- Motion is a table of parameters over time (`key(t, x=..., neckP=..., jaw=...)`; a value holds until 14 frames before its next key; `slow=True` eases all the way, so give it a start key first). `aim(t, head point, target)` solves the neck and the body position, so bites, punches and kicks land exactly.
+- Paws are planted in the world per step (`plant`), for walk and gallop, so nothing slides.
+- `burn(...)`: a hole burning open in a wall that the dog walks through (soot, glowing rim, black inside). Keep the discs in front of trims and signs.
+- Test only the motion maths first (cache Gojo's track, run the parameter table): 5 s instead of a 60 s scene build.
+- Small `burst(...)` balls hide the contact at final quality: below size 0.5 they are light only.
+- Save `VS_SAVE_BLEND` files and `OUT` to a folder OUTSIDE the repo (they contain the fan model), and `git add` files by name, never the whole folder.
+- Dec 26 2026: a "remote" Haiku helper landed on this same machine again. Two local renders of 230 frames each took 95 min.

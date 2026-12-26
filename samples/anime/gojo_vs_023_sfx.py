@@ -65,7 +65,7 @@ for k, h in enumerate(B["bites"]):
     growl(h - 11, .5, .22, .15, 62); swish(h - 4, 3 + k, .14, .2, .7); ring(h, .15, .1, 1400 + 140 * k); put("sfx100/wooden_01.ogg", h, .3, .1, 1.5); boom(h, .08, 70)
 put(CR + "roar_01.ogg", B["rear"][0] - 6, .3, .1, .75, 3); ring(B["rear"][0], .12, .1, 1150); ring(B["rear"][0] + 6, .1, .15, 1260); growl(B["rear"][0], .9, .2, .1, 44)
 # ---- bad dog
-swish(B["punch"] - 3, 7, .22); punch(B["punch"], 17, .55, .1); boom(B["punch"], .2, 58); growl(B["punch"] + 18, .7, .1, .4, 70)
+swish(B["punch"] - 3, 7, .22); punch(B["punch"], 17, .55, .1); boom(B["punch"], .2, 58); growl(B["punch"] + 27, .5, .06, .4, 70)
 c0, c1 = B["cross"]; X.add(X.band(X.noise(), 150, 1500) * X.env(sec(c0), sec(c0 + 12), sec(c0 + 15), sec(c1)), .05)
 put(CR + "roar_02.ogg", B["burst"] + 2, .3, -.3, .8, 3); swish(B["kick"] - 5, 9, .26, 0, .8); punch(B["kick"], 11, .6, -.1); boom(B["kick"], .24, 52); swish(B["kick"] + 5, 2, .12, -.3, .6)
 put("sfx100/slam_02.ogg", B["land"], .2, -.3, .7, 5); X.add(X.band(X.noise(), 900, 3500) * X.env(sec(B["land"]), sec(B["land"]) + .03, sec(B["land"]) + .15, sec(B["land"]) + .4), .05, -.3); growl(B["land"] + 6, .5, .16, -.2)
@@ -85,7 +85,7 @@ for j in range(5): put("sfx100/wooden_03.ogg", B["sit"] + 10 + j * 8, .05, -.2, 
 # ---- they burn out, looking at us
 h0, o_ = B["heat"], B["out"]; k = np.clip((t - sec(h0)) / sec(o_ - h0), 0, 1); X.add(X.band(X.noise(), 1800, 6000) * k ** 2 * X.env(sec(h0), sec(h0) + .1, sec(o_), sec(o_) + .3), .06); X.add(X.crackle(np.interp(t, [sec(h0), sec(o_), sec(END)], [5, 80, 50]), 1500), .1)
 fire(o_, 2.6, .2); boom(o_, .4, 38); growl(o_ + 2, 1.75, .36, 0, 38); put(CR + "roar_03.ogg", o_ + 1, .16, 0, .6, 4)
-for ln in B["lines"]: put(os.path.join(VO, ln["file"]), ln["frame"], .6, 0.0)
+for ln in B["lines"]: put(os.path.join(VO, ln["file"]), ln["frame"], .8 if ln["file"] == "gojo3.wav" else .62, 0.0)
 
 mix = X.BUS / max(1.0, np.abs(X.BUS).max() / 0.9); mix *= 1 - X.smooth((t - (t[-1] - 0.25)) / 0.25)
 tmp = OUT + ".raw.wav"; sf.write(tmp, mix.T.astype(np.float32), X.SR)

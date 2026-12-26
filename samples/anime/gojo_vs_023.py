@@ -153,7 +153,7 @@ def burst(nm, c, at, t0, size, energy, dur=14):
     for t in range(max(0, t0 - 1), t0 + dur + 3):
         k = t - t0; o.scale = ((.1 + size * sm(k / (dur * .8))) if k >= 0 else 1e-3,) * 3; st.default_value = (1.3 if size > 1 else .7) * (1 - sm(k / dur)) if k >= 0 else 0; ld.energy = energy * math.exp(-k / 3.5) if k >= 0 else 0
         o.keyframe_insert("scale", frame=t); st.keyframe_insert("default_value", frame=t); ld.keyframe_insert("energy", frame=t)
-    ld.energy = 0; ld.keyframe_insert("energy", frame=t0 + dur + 12); vis_keys(o, {0: False, t0: True, t0 + dur: False})
+    ld.energy = 0; ld.keyframe_insert("energy", frame=t0 + dur + 12); vis_keys(o, {0: False, t0: size > .5, t0 + dur: False})      # small ones are light only: the ball hid the contact
 def fly(o, t0, v, w, floor, p0=None):                    # ballistic, two bounces, then it lies still
     p = Vector(p0 if p0 is not None else o.location); rot = Vector(o.rotation_euler); v = Vector(v); w = Vector(w)
     o.location = p; o.keyframe_insert("location", frame=t0); o.keyframe_insert("rotation_euler", frame=t0)
