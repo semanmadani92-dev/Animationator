@@ -1,7 +1,7 @@
 {
-  "next": "episode",
-  "scp": "023",
-  "fighter": "Gojo",
+  "next": "fight",
+  "scp": "280",
+  "fighter": "Megumi",
   "posted": [
     {
       "date": "2026-12-13",
@@ -86,6 +86,12 @@
       "title": "Gojo vs SCP-023: He Never Looked... But You Did 🔥 #shorts",
       "video_url": "https://www.youtube.com/watch?v=jll8rq7_O18",
       "publish_at": "2026-12-27T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-28",
+      "title": "White Eyes Mean I'm Safe... Then They Vanished 👀 | SCP-280 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=yEPPnCmchkI",
+      "publish_at": "2026-12-28T19:30:00+01:00"
     }
   ],
   "requests": {
