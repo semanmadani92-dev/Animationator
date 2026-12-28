@@ -1,7 +1,7 @@
 {
-  "next": "fight",
-  "scp": "280",
-  "fighter": "Megumi",
+  "next": "episode",
+  "scp": null,
+  "fighter": null,
   "posted": [
     {
       "date": "2026-12-13",
@@ -92,6 +92,12 @@
       "title": "White Eyes Mean I'm Safe... Then They Vanished 👀 | SCP-280 #shorts",
       "video_url": "https://www.youtube.com/watch?v=yEPPnCmchkI",
       "publish_at": "2026-12-28T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-29",
+      "title": "Megumi vs SCP-280: White Eyes Mean It's Leaving... Right? 👀 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=6MnkHjWnwyM",
+      "publish_at": "2026-12-29T19:30:00+01:00"
     }
   ],
   "requests": {
@@ -133,5 +139,5 @@
   "skipped": [
     "UgzNsFpW_M00kU7rgml4AaABAg"
   ],
-  "last_review": "2026-12-21"
+  "last_review": "2026-12-28"
 }
