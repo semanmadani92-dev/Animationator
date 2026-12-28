@@ -122,3 +122,12 @@ curl -sLo h.7z $B/independent_nu_ljudbank-hits_and_punches.7z   # extract into h
 - Small `burst(...)` balls hide the contact at final quality: below size 0.5 they are light only.
 - Save `VS_SAVE_BLEND` files and `OUT` to a folder OUTSIDE the repo (they contain the fan model), and `git add` files by name, never the whole folder.
 - Dec 26 2026: a "remote" Haiku helper landed on this same machine again. Two local renders of 230 frames each took 95 min.
+
+## Smoke bodies, a bird and lightning (`megumi_vs_280.py`)
+- `shadow_mat`: one material that goes from solid to smoke by the object's colour alpha (`Object Info > Alpha`), with moving noise and a height fade (no legs). Key `obj.color` in bulk for the body and all limbs.
+- `Wisp` spheres (soft edge from Layer Weight, same alpha trick) curl off it, blow out on a hit and gather when it re-forms.
+- `pose280`: a NURBS body plus IK arms and 5 three-part fingers a hand; `behave(t)` blends hand targets with `go(weight, points, directions)`.
+- `nue(t)` + `leaf` feathers: a bird from ~120 parts, wings on two hinges a side. `bolt(...)`: jagged arcs with a new shape every 2 frames; keep them out of close-ups.
+- A hero who turns: add up `SEQ.carry` steps rotated by the yaw of that moment (`POS`), so he turns in place.
+- Bulk keys in Blender 5: an object and its data can share one action. Use `strip.channelbag(anim_data.action_slot)`, not `channelbags[0]`.
+- Build + check 70 s; motion preview from the saved .blend in 4 ranges: about 6 min. Dec 28 2026: a "remote" Haiku helper was this same machine again; final rendered here, 3 ranges at once.
