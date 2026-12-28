@@ -498,6 +498,10 @@ nl = bpy.data.lights.new("NueL", "POINT"); nl.color = (.6, .8, 1); nl.shadow_sof
 for t in range(END + 1):
     q = NT.get(t, Vector((0, 0, 2))); nlo.location = q + Vector((0, -.5, .1)); nl.energy = 260 * charge(t); nlo.keyframe_insert("location", frame=t); nl.keyframe_insert("energy", frame=t)
     for g in FG: g.default_value = .12 * min(2.0, charge(t)); g.keyframe_insert("default_value", frame=t)
+def half_early(idb):
+    ad = idb.animation_data
+    for fc in ad.action.layers[0].strips[0].channelbag(ad.action_slot).fcurves:
+        fc.keyframe_points.foreach_set("co", [v - .5 if i % 2 == 0 else v for i, v in enumerate(x for kp in fc.keyframe_points for x in kp.co)]); fc.update()
 def bolt(nm, p0, p1, on, w=.012, amp=.16, n=13, seed=0):
     """p0/p1: t -> point; on: t -> bool"""
     c = bpy.data.curves.new(nm, "CURVE"); c.dimensions = "3D"; c.bevel_depth = w; c.bevel_resolution = 0; s_ = c.splines.new("POLY"); s_.points.add(n - 1); o = bpy.data.objects.new(nm, c); S.collection.objects.link(o); c.materials.append(bolt_m)
@@ -507,7 +511,8 @@ def bolt(nm, p0, p1, on, w=.012, amp=.16, n=13, seed=0):
     for t in range(a, b + 1):
         r = random.Random(seed * 1000 + t // 2); A_, B_ = p0(t), p1(t); d = (B_ - A_); ln = d.length; d1 = d.cross(UP); d1 = d1.normalized() if d1.length > 1e-3 else Vector((1, 0, 0)); d2 = d.normalized().cross(d1)
         for i in range(n): u = i / (n - 1); k = math.sin(PI * u) ** .5 * amp * ln * .55 if 0 < i < n - 1 else 0; q = A_ + d * u + d1 * r.uniform(-k, k) + d2 * r.uniform(-k, k); P[i].append((q.x, q.y, max(q.z, .02), 1))
-    set_keys(c, {(f"splines[0].points[{i}].co", 4): P[i] for i in P}, a); vis_keys(o, {0: False, **{t: on(t) for t in range(1, END + 1)}})
+    # stepped keys on the half frame, so the shape never changes while the shutter is open
+    set_keys(c, {(f"splines[0].points[{i}].co", 4): P[i] for i in P}, a); K.constant(c); half_early(c); vis_keys(o, {0: False, **{t: on(t) for t in range(1, END + 1)}})
     for i in range(n): s_.points[i].radius = 1.2 - .7 * i / n
 wing = lambda sx, u=.8: (lambda t: NT[clamp(t, RISE - 2, MELT + 21)] + (Vector((0, sx * u, .12 + .25 * math.sin(t * .42)))))
 pick = lambda t, s, p: random.Random(s * 77 + t // 2).random() < p
@@ -541,7 +546,7 @@ K.puff("LkDust", (LKR.x, LKR.y - .1, .1), RIPPED + 15, END, size=1.1, dens=.9, g
 SHOTS = [
     (0, "open", 26, "H"), (44, "glide", 30, ""), (P1 - 18, "p1", 26, "H"), (P2 - 14, "p2", 24, "H"), (THRU0 - 2, "thru", 28, "H"), (TURN0 + 4, "turn", 30, "H"), (STOP - 6, "cm", 30, "H"),
     (GRAB - 4, "grab", 28, "H"), (KICK - 12, "kick", 23, "H"), (LINE2 + 6, "talk", 36, "H"), (SW - 28, "flip", 21, "H"), (TEAR - 6, "tear", 26, ""), (SIGN - 6, "sign", 32, "H"), (RISE - 2, "rise", 20, "H"),
-    (ZAP - 4, "zap", 26, ""), (ZAP + 22, "eyes", 32, ""), (ZAP + 50, "retreat", 22, "H"), (BIG + 26, "around", 28, "H"), (BACK - 2, "behind", 28, "H"), (GRAB2 - 2, "turn2", 24, "H"), (PUNCH + 14, "got", 34, "H"),
+    (ZAP - 4, "zap", 26, ""), (ZAP + 22, "eyes", 32, ""), (ZAP + 50, "retreat", 22, "H"), (BIG + 26, "around", 28, "H"), (BACK - 2, "behind", 28, "H"), (GRAB2 - 2, "turn2", 24, "H"),
     (DIVE - 16, "dive", 21, ""), (FLASH + 16, "melt", 23, "H"), (EYES - 14, "far", 30, ""), (EYES + 36, "relief", 34, "H"), (SHUT - 16, "shut", 50, ""), (FING - 8, "end", 30, "H")]
 HEADS = {"H": lambda t: HD[t] + UP * .06}
 P_ = lambda t, f, w=6: fk.pool(t, f, END, w)
