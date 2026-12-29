@@ -1,0 +1,146 @@
+[
+ {
+  "id": "01_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Never stay past closing time."
+ },
+ {
+  "id": "01_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Never stay past closing time."
+ },
+ {
+  "id": "02_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-3008. An IKEA. But the inside never ends."
+ },
+ {
+  "id": "02_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-3008. An IKEA. But the inside never ends."
+ },
+ {
+  "id": "03_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "I walked in. I turned around. The doors were gone."
+ },
+ {
+  "id": "03_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "I walked in. I turned around. The doors were gone."
+ },
+ {
+  "id": "04_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "The staff have no faces. Some are too tall. Some are too short."
+ },
+ {
+  "id": "04_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "The staff have no faces. Some are too tall. Some are too short."
+ },
+ {
+  "id": "05_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "All day, they just ignore you."
+ },
+ {
+  "id": "05_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "All day, they just ignore you."
+ },
+ {
+  "id": "06_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Then the lights go out."
+ },
+ {
+  "id": "06_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Then the lights go out."
+ },
+ {
+  "id": "07_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "The store is now closed. Please exit the building."
+ },
+ {
+  "id": "07_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "The store is now closed. Please exit the building."
+ },
+ {
+  "id": "08_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "And they attack everyone inside."
+ },
+ {
+  "id": "08_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "And they attack everyone inside."
+ },
+ {
+  "id": "09_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "People built a town in here. Some have waited for years."
+ },
+ {
+  "id": "09_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "People built a town in here. Some have waited for years."
+ },
+ {
+  "id": "10_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "There is an exit. But it moves."
+ },
+ {
+  "id": "10_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "There is an exit. But it moves."
+ },
+ {
+  "id": "11_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Wait. That's it. That's the exit!"
+ },
+ {
+  "id": "11_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Wait. That's it. That's the exit!"
+ },
+ {
+  "id": "12_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "No. No. Not the lights."
+ },
+ {
+  "id": "12_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "No. No. Not the lights."
+ }
+]

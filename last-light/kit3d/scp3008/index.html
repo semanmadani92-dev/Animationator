@@ -1,0 +1,246 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #h,#c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<canvas id="h" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-3008 "A Perfectly Normal, Regular Old IKEA", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Lore shown on screen (scp-wiki SCP-3008 by Mortos): you go out of sight of the entrance and the doors are gone; the inside has no visible end;
+// the staff (3008-2) have no facial features, odd proportions (too tall or too short), yellow shirt, blue trousers. Lights on = passive, they ignore
+// people. Lights off (closing time, 10pm, a loud electrical THUNK) = violent, and they say "The store is now closed, please exit the building".
+// Trapped people built walled towns out of shelves and beds. The exit has no fixed position; 14 people have got out.
+// Hook format: first shot = a faceless one in the torchlight. Last shot = the lights go out a few steps from the exit, and it is behind him.
+import { THREE, loadMannequins, load, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const gCanvas = document.getElementById('g'), hx = document.getElementById('h').getContext('2d');
+const renderer = makeRenderer(gCanvas), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x04060a); scene.fog = new THREE.FogExp2(0x0a0f16, .06);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .02, 60);
+let seed = 23; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const cyl = (r1, r2, h, c, o, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), lam(c, o));
+const sph = (r, c, o, a = 8, b = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, a, b), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = cv; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 5)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k, k, k * 1.05], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x4a4e52) => put(parent, box(w, h, .14, c), x, y, z, ry);
+const Y = V(0, 1, 0);
+// =========== lights ===========
+const hemi = new THREE.HemisphereLight(0xffffff, 0x6a6a64, 1); scene.add(hemi);
+const key = new THREE.SpotLight(0xffffff, 0, 24, .8, .7, 1.0); scene.add(key, key.target); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.002;
+const rim = new THREE.PointLight(0x9fc0ff, 0, 9, 1); scene.add(rim);
+const doorL = new THREE.PointLight(0xdff0ff, 0, 16, 1); scene.add(doorL);
+// =========== the warehouse: racks of boxes in every direction, z +8 to -76 ===========
+const AISLE = new THREE.Group(), SIGNS = new THREE.Group(); scene.add(AISLE); AISLE.add(SIGNS); const UL = 2.8, ROWX = [2.8, -2.8, 8.4, -8.4, 14, -14, 19.6, -19.6, 25.2, -25.2], NU = 30;
+{ const f = put(AISLE, tiles(60, 90, .62), 0, 0, -34); f.castShadow = false;
+  const up = [], beam_ = [], bx = [], m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion();
+  ROWX.forEach((rx, ri) => { for (let i = 0; i < NU; i++) { const z = 7 - i * UL; for (const s of [-1, 1]) up.push([rx + s * .95, 2.3, z, .09, 4.6, .09]);
+    for (const y of [.12, 1.55, 3.0, 4.45]) { beam_.push([rx, y, z - UL / 2, 1.96, .09, UL]); if (ri > 3 && y < 3) continue;
+      for (const s of ri > 1 ? [0] : [-1, 1]) { let zz = z - .12; while (zz > z - UL + .5) { const w = .45 + R() * .55, h = .4 + R() * .75, d = ri > 1 ? 1.7 : .8; if (zz - w < z - UL + .08) break; if (R() > .1) bx.push([rx + s * .47, y + .045 + h / 2, zz - w / 2, d, h, w - .05]); zz -= w; } } } } });
+  const inst = (arr, c, vary) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), arr.length); const col = new THREE.Color();
+    arr.forEach(([x, y, z, a, b, d], i) => { m4.compose(V(x, y, z), q0, V(a, b, d)); m.setMatrixAt(i, m4); const k = vary ? vary[Math.floor(R() * vary.length)] : c; col.setHex(k); if (vary) col.multiplyScalar(.85 + R() * .25); m.setColorAt(i, col); }); m.frustumCulled = false; AISLE.add(m); m.castShadow = m.receiveShadow = true; return m; };
+  inst(up, 0x274a8c); inst(beam_, 0xd98a20); inst(bx, 0, [0xb98a55, 0xc79a63, 0xa97c48, 0xb98a55, 0xe0ddd2, 0x2f5aa8, 0xe8b820]);
+  // yellow floor arrows
+  for (let z = 2; z > -60; z -= 6) { const g = new THREE.Shape([[0, .5], [.32, .05], [.12, .05], [.12, -.45], [-.12, -.45], [-.12, .05], [-.32, .05]].map(([x, y]) => new THREE.Vector2(x, y))); const a = new THREE.Mesh(new THREE.ShapeGeometry(g), lam(0xf0c020)); a.rotation.x = -Math.PI / 2; a.position.set(0, .012, z); a.receiveShadow = true; AISLE.add(a); }
+  for (const [z, n] of [[-11, '628'], [-21, '629'], [-31, '630'], [-41, '631']]) { const g = new THREE.Group(); put(SIGNS, g, 0, 4.9, z); const p = sign(['AISLE ' + n], 2.2, .55, '#1d4796', '#f6cf2a', 'bold 84px Inter, Arial'); g.add(p); for (const s of [-1, 1]) put(g, box(.02, 4, .02, 0x333), s * .7, 2.4, 0); } }
+const CEIL = new THREE.Group(); AISLE.add(CEIL); { const c = new THREE.Mesh(new THREE.PlaneGeometry(64, 92), lam(0x9aa0a4)); c.rotation.x = Math.PI / 2; c.position.set(0, 11, -34); CEIL.add(c); }
+const strips = []; for (let z = 5; z > -72; z -= 5.5) { const zz = z, m = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .07, 2.6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }), 10), m4 = new THREE.Matrix4(); for (let i = 0; i < 10; i++) { m4.makeTranslation(-25.2 + i * 5.6, 10.5, zz); m.setMatrixAt(i, m4); } m.frustumCulled = false; m.userData.z = zz; CEIL.add(m); strips.push(m); }
+// =========== furniture ===========
+const HI = '../assets/props/house_interior/', names_ = ['Bed_Single', 'Bed_King', 'Couch_Medium1', 'Bookshelf', 'Drawer_1', 'Drawer_4', 'Table_RoundLarge', 'Chair_1', 'Light_Floor1', 'Houseplant_1', 'Houseplant_5', 'NightStand_1', 'Carpet_1'];
+const lib3 = {}; await Promise.all(names_.map(async n => { const g = (await load(HI + n + '.glb')).scene; g.traverse(m => { if (m.isMesh) for (const q of [m.material].flat()) { q.metalness = 0; q.roughness = 1; } }); lib3[n] = g; }));
+lib3.Bookshelf.traverse(m => { if (m.isMesh) m.material = lam(0xd9c49a); });
+// a bookshelf with things on it
+const stock = (par, x, y, z, ry = 0) => { const g = new THREE.Group(); put(par, g, x, y, z, ry); furn(g, 'Bookshelf', 0, 0, 0); for (const yy of [.1, .5, .92, 1.34, 1.75]) { let xx = -.52; while (xx < .4) { const w = .1 + R() * .22, h = .14 + R() * .18; if (R() > .18) put(g, box(w, h, .24, [0xc0563a, 0x2f6fa8, 0xe8b820, 0x5a8a5a, 0xf0ece0, 0x3a3a44, 0xd08a9a][Math.floor(R() * 7)]), xx + w / 2, yy + h / 2, .02); xx += w + .03; } } return g; };
+const furn = (par, n, x, y, z, ry = 0, s = .52, o = {}) => { const g = lib3[n].clone(); g.scale.setScalar(s); put(par, g, x, y, z, ry); if (o.rx) g.rotation.x = o.rx; if (o.rz) g.rotation.z = o.rz; return g; };
+const tag = (par, name, price, x, y, z, ry = 0) => { const g = new THREE.Group(); put(par, g, x, y, z, ry); const p = sign([name, price], .5, .4, '#f4c81e', '#141414', 'bold 120px Inter, Arial'); g.add(p); return g; };
+// =========== the entrance: sliding doors that turn into shelves ===========
+const ENT = new THREE.Group(); scene.add(ENT); const EX = 100; ENT.position.x = EX;
+put(ENT, tiles(9, 14, .7), 0, 0, 0); for (const s of [-1, 1]) put(ENT, box(.2, 4, 14, 0xd8d6cc), s * 3.1, 2, 0); put(ENT, box(6.4, .15, 14, 0xb8bcbe), 0, 4, 0);
+const EL = []; for (const z of [-4, -1.2, 1.6]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, .05, .3), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.position.set(0, 3.9, z); ENT.add(m); EL.push(m); }
+stock(ENT, -2.7, 0, -2.6, Math.PI / 2); stock(ENT, -2.7, 0, -1.2, Math.PI / 2); furn(ENT, 'Drawer_4', 2.6, 0, -2.6, -Math.PI / 2); furn(ENT, 'Houseplant_1', 2.55, 1.08, -2.6); furn(ENT, 'Drawer_1', 2.6, 0, -.9, -Math.PI / 2); furn(ENT, 'Light_Floor1', 2.5, 0, .3, 0, 1); furn(ENT, 'Light_Floor1', -2.5, 0, .1, 0, 1);
+const DOORS = new THREE.Group(), SHELV = new THREE.Group(); ENT.add(DOORS, SHELV);
+{ put(DOORS, box(1.9, 4, .2, 0x1d4796), -2.2, 2, -4.6); put(DOORS, box(1.9, 4, .2, 0x1d4796), 2.2, 2, -4.6); put(DOORS, box(2.6, 1.3, .2, 0x1d4796), 0, 3.35, -4.6);
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.8), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (x) => { const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#dff1ff'); g.addColorStop(.6, '#ffffff'); g.addColorStop(.62, '#b9c4b4'); g.addColorStop(1, '#8d9296'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }) })); sky.position.set(0, 1.4, -4.9); DOORS.add(sky);
+  for (const x of [-1.22, -.62, 0, .62, 1.22]) put(DOORS, box(.05, 2.7, .06, 0x8a9096), x, 1.35, -4.5); put(DOORS, box(2.5, .06, .06, 0x8a9096), 0, 2.68, -4.5);
+  const s = sign(['ENTRANCE'], 2.1, .5, '#f4c81e', '#173c86', 'bold 86px Inter, Arial'); s.position.set(0, 3.15, -4.48); DOORS.add(s);
+  put(SHELV, box(6.2, 4, .2, 0xd8d6cc), 0, 2, -4.75); for (let i = -2; i <= 2; i++) stock(SHELV, i * 1.22, 0, -4.4); tag(SHELV, 'SHELF', '49.-', 0, 2.55, -4.1); }
+// =========== the showroom ===========
+const SHOW = new THREE.Group(); scene.add(SHOW); const SX = 140; SHOW.position.x = SX;
+put(SHOW, tiles(16, 18, .66), 0, 0, -3); put(SHOW, box(16, .15, 18, 0xb4b8ba), 0, 4.2, -3); put(SHOW, box(16, 4.2, .2, 0xe4e0d4), 0, 2.1, -9);
+for (const [x, z, w, c] of [[-2.05, -6.2, 4, 0x6fa0b8], [2.05, -6.2, 4, 0xd0a868], [-5.2, -1.2, 3.4, 0xc8c4b8], [5.2, -1.2, 3.4, 0x9db09a]]) put(SHOW, box(w, 2.8, .12, c), x, 1.4, z);
+for (const z of [-7, -4, -1, 2]) for (const x of [-3, 0, 3]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, .05, .3), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.position.set(x, 4.08, z); SHOW.add(m); }
+furn(SHOW, 'Bed_King', -1.5, 0, -4.95, 0); furn(SHOW, 'NightStand_1', -.35, 0, -5.7); furn(SHOW, 'Light_Floor1', -.35, .42, -5.7, 0, .7); furn(SHOW, 'Couch_Medium1', 1.75, 0, -5.4, 0); furn(SHOW, 'Light_Floor1', .4, 0, -5.8, 0, 1.05); furn(SHOW, 'Houseplant_1', 3.1, 0, -5.4, 0, .9); furn(SHOW, 'Houseplant_1', -2.7, 0, -5.8, 0, .9); for (const [x, c] of [[-1.5, 0xe8d060], [1.75, 0xc05a4a]]) put(SHOW, box(.9, .6, .04, c), x, 1.9, -6.1);
+furn(SHOW, 'Drawer_4', -4.3, 0, -.8); furn(SHOW, 'Bookshelf', -2.95, 0, -.95); furn(SHOW, 'Drawer_1', 4.2, 0, -.8); furn(SHOW, 'Bookshelf', 2.9, 0, -.95); 
+tag(SHOW, 'BED', '199.-', -1.5, 2.55, -6.08); tag(SHOW, 'SOFA', '349.-', 1.75, 2.55, -6.08);
+// =========== the town: a wall of shelves, beds and drawers with a gate, torches ===========
+const TOWN = new THREE.Group(); scene.add(TOWN); const TX = 200; TOWN.position.x = TX;
+put(TOWN, tiles(24, 24, .55), 0, 0, 0); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { furn(TOWN, 'Bookshelf', s * (1.55 + i * 1.2), 0, -2.0 - .1 * (i % 2), (i % 2 ? .06 : -.05), .52); furn(TOWN, i % 2 ? 'Drawer_4' : 'Drawer_1', s * (1.7 + i * 1.25), 2.27, -2.0, (i % 2 ? -.08 : .1), .5); }
+  furn(TOWN, 'Bed_Single', s * 1.75, .55, -1.15, s * .12, .52, { rx: -1.15 }); furn(TOWN, 'Couch_Medium1', s * 3.1, 0, -1.0, s * .2, .45); furn(TOWN, 'Table_RoundLarge', s * 2.6, 3.2, -2.0, 0, .5, { rz: s * 1.45 }); furn(TOWN, 'Chair_1', s * 1.2, 3.0, -2.1, s * .5, .6); }
+put(TOWN, box(2.1, .22, .3, 0x7a5a34), 0, 2.72, -2.0); { const s = sign(['WE HAVE LIGHTS', 'WE HAVE FOOD'], 1.9, .62, '#c9a46a', '#1c140c', 'bold 54px Inter, Arial'); s.position.set(0, 3.15, -1.84); TOWN.add(s); }
+for (let i = 0; i < 9; i++) put(TOWN, box(.16, 2.5 + .2 * R(), .1, i % 2 ? 0x8a6a40 : 0x755834), -.78 + i * .195, 1.28, -2.3); put(TOWN, box(1.8, .14, .08, 0x5a4226), 0, .8, -2.2); put(TOWN, box(1.8, .14, .08, 0x5a4226), 0, 1.9, -2.2);
+const flameM = new THREE.MeshBasicMaterial({ color: 0xffb040, fog: false }), flames = [], fl = []; for (const s of [-1, 1]) { const p = cyl(.03, .04, 1.5, 0x4a3420); put(TOWN, p, s * 1.08, 2.0, -1.62); const f = new THREE.Mesh(new THREE.ConeGeometry(.1, .36, 6), flameM); f.position.set(s * 1.08, 2.92, -1.62); TOWN.add(f); flames.push(f); const l = new THREE.PointLight(0xff9a3c, 0, 11, 1); l.position.set(s * 1.0, 2.9, -1.1); TOWN.add(l); fl.push(l); }
+// tally board
+const TALLY = new THREE.Group(); TOWN.add(TALLY); TALLY.position.set(0, 0, 9); { const n = 46, tx = canvasTex(1024, 1024, (x) => { x.fillStyle = '#b08850'; x.fillRect(0, 0, 1024, 1024); x.strokeStyle = 'rgba(70,45,20,.35)'; x.lineWidth = 4; for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(0, i * 170); x.lineTo(1024, i * 170 + 6); x.stroke(); } x.fillStyle = x.strokeStyle = '#1c130a'; x.font = 'bold 92px Inter, Arial'; x.fillText('DAYS INSIDE', 60, 120); x.lineWidth = 9; for (let i = 0; i < 48; i++) { const cx = 60 + (i % 8) * 118, cy = 180 + Math.floor(i / 8) * 136; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(cx + k * 19 + R() * 5, cy); x.lineTo(cx + k * 19 + R() * 5, cy + 92); x.stroke(); } x.beginPath(); x.moveTo(cx - 12, cy + 76); x.lineTo(cx + 74, cy + 14); x.stroke(); } });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, .06), new THREE.MeshLambertMaterial({ map: tx })); put(TALLY, b, 0, 1.55, -1); furn(TALLY, 'Bookshelf', -1.7, 0, -1.2); furn(TALLY, 'Bookshelf', 1.7, 0, -1.2); furn(TALLY, 'Bed_Single', 1.15, 0, .35, -.2, .5); }
+// =========== the exit door (it is placed wherever it is right now) ===========
+const EXIT = new THREE.Group(); scene.add(EXIT); const exitM = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), exSign = sign(['EXIT'], 1.5, .55, '#0f8a3c', '#ffffff', 'bold 150px Inter, Arial'); exSign.material = new THREE.MeshBasicMaterial({ map: exSign.material.map, fog: false });
+{ put(EXIT, box(3.4, 4.6, .16, 0x46608c), 0, 2.3, -.12); const d = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.3), exitM); d.position.set(0, 1.15, 0); EXIT.add(d); for (const x of [-.8, 0, .8]) put(EXIT, box(.08, 2.36, .08, 0xb8bec4), x, 1.18, .03); put(EXIT, box(1.68, .08, .08, 0xb8bec4), 0, 2.36, .03); exSign.position.set(0, 2.85, .04); EXIT.add(exSign); }
+const torch = new THREE.SpotLight(0xfff0cc, 0, 16, .3, .45, .9); scene.add(torch, torch.target); torch.castShadow = true; torch.shadow.mapSize.set(1024, 1024); torch.shadow.bias = -.002; torch.shadow.camera.near = .1;
+// a visible beam (additive cone, fades along its length)
+const beamG = new THREE.CylinderGeometry(.03, 1, 1, 20, 6, true); beamG.translate(0, -.5, 0); { const c = [], P = beamG.attributes.position; for (let i = 0; i < P.count; i++) { const k = Math.pow(1 + P.getY(i), 1.6) * .34; c.push(k, k * .93, k * .78); } beamG.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
+const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); scene.add(beam);
+function shine(from, to, pow, o = {}) { torch.position.copy(from); torch.target.position.copy(to); torch.target.updateMatrixWorld(); torch.intensity = 60 * pow; torch.angle = o.a || .3; if (o.cone && pow > .02) { const d = from.clone().sub(to), L = o.len || Math.min(d.length(), 5); beam.visible = true; beam.position.copy(from); beam.quaternion.setFromUnitVectors(Y, d.normalize()); beam.scale.set(Math.tan(torch.angle) * L * .85, L, Math.tan(torch.angle) * L * .85); beam.material.opacity = pow * (o.op || .55); } }
+
+// flashlight in the hand
+const FL = new THREE.Group(); scene.add(FL); { const b = cyl(.022, .022, .2, 0x24282e); b.rotation.x = Math.PI / 2; FL.add(b); const h = cyl(.042, .026, .07, 0x33383f); h.rotation.x = Math.PI / 2; h.position.z = .12; FL.add(h); } const lens = new THREE.Mesh(new THREE.CircleGeometry(.036, 12), new THREE.MeshBasicMaterial({ color: 0xfff4d8, fog: false })); lens.position.z = .157; FL.add(lens);
+
+// =========== people and staff ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172', suit: 0xd2702a }), civ = [[0x4a6a5a, 0xb98a6a], [0x7a4a4a, 0xd2a88c], [0x4a5070, 0x8a5f46]].map(([suit, skin]) => makeHuman(lib, { suit, skin, number: null }));
+const KIND = { tall: { s: 1.2, arm: 1.42, leg: .86, hand: 1.75, tor: 1.22, head: .95 }, short: { s: .84, arm: 1.2, leg: .58, hand: 1.6, tor: 1.0, head: 1.25 }, mid: { s: 1.02, arm: 1.22, leg: .95, hand: 1.45, tor: 1.05, head: 1.05 } };
+function makeStaff(kind) { const h = makeHuman(lib, { suit: 0xf2c21a, skin: 0xd8c3b0, boots: 0x1a1a1c, number: null, face: false }); h.k = KIND[kind]; h.kind = kind; const blue = new THREE.Color(0x1c3f94), skin = new THREE.Color(0xd8c3b0);
+  h.root.traverse(n => { if (!n.isSkinnedMesh) return; const g = n.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, c = g.attributes.color; for (let i = 0; i < c.count; i++) { let b = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; b = si.getComponent(i, k); } } const nm = n.skeleton.bones[b].name; if (/pelvis|thigh|calf/.test(nm)) c.setXYZ(i, blue.r, blue.g, blue.b); else if (/lowerarm/.test(nm)) c.setXYZ(i, skin.r, skin.g, skin.b); } });
+  h.rest = {}; for (const b of ['lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'spine_02', 'spine_03', 'neck_01']) h.rest[b] = h.bone(b).position.clone();
+  h.fing = Object.values(h.bones).filter(b => /^(index|middle|ring|pinky)_0[123]_/.test(b.name)).map(b => [b, b.quaternion.clone()]); return h; }
+const staff = ['tall', 'short', 'mid', 'tall', 'mid', 'short', 'tall'].map(makeStaff);
+for (const h of [me, ...civ, ...staff]) scene.add(shadowy(h.root));
+// stand a staff member: stretch the bones, then put the feet back on the floor. o.look = head yaw, o.tilt, o.nod
+function staffAt(h, x, z, yaw, segs, t, o = {}) { const K = h.k; h.root.visible = true; h.root.position.set(x, 0, z); h.root.rotation.set(0, yaw, 0); h.root.scale.setScalar(K.s); for (const b in h.rest) h.bone(b).position.copy(h.rest[b]); pose(h, segs, t, .2);
+  const low = () => { h.root.updateMatrixWorld(true); return Math.min(...['ball_l', 'ball_r', 'foot_l', 'foot_r'].map(b => h.bone(b).getWorldPosition(V(0, 0, 0)).y)); }; for (const b in h.rest) h.bone(b).position.copy(h.rest[b]); const y0 = low();
+  for (const b in h.rest) h.bone(b).position.copy(h.rest[b]).multiplyScalar(/arm|hand/.test(b) ? K.arm : /calf|foot/.test(b) ? K.leg : K.tor); for (const s of ['l', 'r']) h.bone('hand_' + s).scale.setScalar(K.hand); h.bone('Head').scale.setScalar(K.head);
+  const y1 = low(); h.root.position.y = y0 - y1; const H = h.bone('Head'); if (o.open) for (const [b, q] of h.fing) b.quaternion.slerp(q, o.open); if (o.lean) h.bone('spine_02').rotation.x += o.lean; h.root.updateMatrixWorld(true);
+  const w = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.nod || 0, o.look || 0, o.tilt || 0, 'YXZ')), rq = h.root.getWorldQuaternion(new THREE.Quaternion()), hq = H.getWorldQuaternion(new THREE.Quaternion()), pq = H.parent.getWorldQuaternion(new THREE.Quaternion()); H.quaternion.copy(pq.invert().multiply(rq.clone().multiply(w).multiply(rq.clone().invert())).multiply(hq)); h.root.updateMatrixWorld(true); }
+function aim(b, childW, targetW) {
+  const p = b.getWorldPosition(V(0, 0, 0)), q = new THREE.Quaternion().setFromUnitVectors(childW.clone().sub(p).normalize(), targetW.clone().sub(p).normalize());
+  const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); b.updateMatrixWorld(true);
+}
+function armTo(h, s, T) {
+  h.root.updateMatrixWorld(true);
+  const ua = h.bone('upperarm_' + s), la = h.bone('lowerarm_' + s), hd = h.bone('hand_' + s);
+  const S = ua.getWorldPosition(V(0, 0, 0)), E = la.getWorldPosition(V(0, 0, 0)), Hn = hd.getWorldPosition(V(0, 0, 0));
+  const a = E.distanceTo(S), b = Hn.distanceTo(E), dv = T.clone().sub(S), d = Math.min(dv.length(), (a + b) * .995); dv.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(a * a - along * along, 0));
+  const side = V(s === 'r' ? -1 : 1, 0, 0).applyQuaternion(h.root.quaternion);
+  let pole = V(0, -1, 0).add(side.multiplyScalar(.6)); pole.sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  aim(ua, E, S.clone().add(dv.clone().multiplyScalar(along)).add(pole.multiplyScalar(hh)));
+  aim(la, hd.getWorldPosition(V(0, 0, 0)), S.clone().add(dv.multiplyScalar(d)));
+}
+
+const NIGHT = 0x05070c, DAY = 0x9aa2a6, bgc = scene.background, fogc = scene.fog.color;
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re);
+  const tEnd = L('12').end, names = { '01': 'cold', '02': 'endless', '03': 'doors', '04': 'faces', '05': 'ignore', '06': 'out', '07': 'closed', '08': 'attack', '09': 'town', '10': 'moves', '11': 'found', '12': 'dark' }, order = Object.keys(names).sort();
+  let id = '01'; for (const k of order) if (k !== '01' && t >= L(k).start - .05) id = k;
+  const shot = names[id], s0 = id === '01' ? 0 : L(id).start - .05, u = prog(id), st = t - s0;
+  for (const h of [me, ...civ, ...staff]) h.root.visible = false; FL.visible = beam.visible = false;
+  AISLE.visible = ['cold', 'endless', 'out', 'closed', 'attack', 'moves', 'found', 'dark'].includes(shot); CEIL.visible = true; SIGNS.visible = ['endless', 'closed', 'attack'].includes(shot); ENT.visible = shot === 'doors'; SHOW.visible = shot === 'faces' || shot === 'ignore'; TOWN.visible = shot === 'town'; EXIT.visible = false; DOORS.visible = true; SHELV.visible = false;
+  key.intensity = torch.intensity = rim.intensity = doorL.intensity = 0; key.color.setHex(0xffffff); rim.color.setHex(0x9fc0ff); torch.color.setHex(0xfff0cc); fl.forEach(l => { l.intensity = 0; });
+  const day = k => { hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x77776e); hemi.intensity = lerp(.32, 2.7, k); if (k < .5) { hemi.color.setHex(0x8fa8d8); hemi.groundColor.setHex(0x181a22); } bgc.setHex(k > .5 ? DAY : NIGHT); fogc.copy(bgc); scene.fog.density = k > .5 ? .022 : .09; for (const m of strips) m.material.color.setHex(k > .5 ? 0xffffff : 0x14161a); };
+  day(1);
+  let p = V(0, 1.6, 3), look = V(0, 1.5, 0), fov = 50, burn = 0, shake = 0;
+  const stand = (h, x, z, yaw, segs, f, tears = 0) => { h.root.visible = true; h.root.position.set(x, 0, z); h.root.rotation.set(0, yaw, 0); pose(h, segs, t, .15); setFear(h, f, t, tears); bodyFear(h, f * .6, t); h.root.updateMatrixWorld(true); };
+  const turnHead = (h, a, n = 0) => { const H = h.bone('Head'), w = new THREE.Quaternion().setFromEuler(new THREE.Euler(n, a, 0, 'YXZ')), pq = H.parent.getWorldQuaternion(new THREE.Quaternion()), hq = H.getWorldQuaternion(new THREE.Quaternion()), rq = h.root.quaternion.clone(); H.quaternion.copy(pq.invert().multiply(rq.clone().multiply(w).multiply(rq.invert())).multiply(hq)); h.root.updateMatrixWorld(true); };
+  const hpos = (h, n = 'Head') => h.bone(n).getWorldPosition(V(0, 0, 0));
+  const lit = (kx, ky, kz, tx, ty, tz, i) => { key.position.set(kx, ky, kz); key.target.position.set(tx, ty, tz); key.intensity = i; };
+  const S = staff, W1 = [{ clip: 'Walk_Loop', t0: 0 }], ID = [{ clip: 'Idle_No_Loop', t0: 0 }];
+
+  if (shot === 'cold') {
+    // ---------- cold open: a torch beam in a black aisle. Something in uniform, far too tall, with no face, walks up and bends down to us
+    day(0); const k = clamp(t / (L('02').start - .05)), z = lerp(-3.4, -1.15, ease(k)), b = ease(clamp((k - .5) / .5)); scene.fog.density = .12;
+    staffAt(S[0], .05, z, 0, [{ clip: 'Zombie_Walk_Fwd_Loop', t0: 0, speed: .9 }], t, { lean: -.12, nod: .12 * b, tilt: .34 * b }); const hh = hpos(S[0]);
+    staffAt(S[4], -1.0, z - 2.6, .1, [{ clip: 'Zombie_Walk_Fwd_Loop', t0: 0, offset: .5 }], t, { tilt: -.2 }); staffAt(S[1], .95, z - 3.2, -.1, W1, t);
+    const fk = t % .9 < .06 ? .35 : 1; shine(V(.3, 1.3, 1.5), V(.03, 1.75, z), lerp(.5, .2, ease(k)) * fk, { a: .42 }); hemi.intensity = .5; rim.intensity = 6; rim.position.set(-.9, 2.9, z - 1.2);
+    p = V(0, 1.55, .55); look = V(hh.x * .8, lerp(1.5, hh.y + .02, ease(k * 1.6)), hh.z); fov = 50; shake = .006;
+  } else if (shot === 'endless') {
+    // ---------- day: he walks into the aisle, the camera climbs over the shelves, and it goes on forever
+    const cT = W_('02', /but/i) - .75, c = ease(clamp((t - cT) / 1.7)), z = .6 - st * .75; stand(me, 0, z, Math.PI, W1, .2); lit(3, 7, 4, 0, 1, -3, 20);
+    staffAt(S[3], .75, -9 + st * .5, 0, W1, t); staffAt(S[1], -5.8, -12 + st * .6, 0, W1, t); staffAt(S[2], 5.6, -14 - st * .4, Math.PI, W1, t); staffAt(S[4], -.6, -20 + st * .6, 0, W1, t);
+    p = V(lerp(.35, .0, c), lerp(1.75, 7.9, c), lerp(3.6, 6.5, c)); look = V(0, lerp(1.35, 2.6, c), lerp(-2, -16, c)); fov = lerp(52, 60, c); scene.fog.density = lerp(.03, .017, c);
+  } else if (shot === 'doors') {
+    // ---------- he walks in through the doors. He turns round. Same place, no doors
+    const aT = W_('03', /turned/i) - .25, bT = W_('03', /doors/i) - .15; ENT.visible = true; hemi.intensity = 2.5;
+    if (t < aT) { const k = clamp(st / (aT - s0)); stand(me, EX, lerp(-4.1, -.9, k), 0, W1, .15); doorL.intensity = 10; doorL.position.set(EX, 2, -3.6); p = V(EX + lerp(.7, .3, k), 1.6, 2.4); look = V(EX, 1.55, -3); fov = 58; }
+    else if (t < bT) { const k = ease(clamp((t - aT) / .55)); stand(me, EX, -.6, Math.PI * k * .96, ID, .3 + .4 * k); lit(EX - 1, 3, 2, EX, 1.4, -1, 14); turnHead(me, Math.PI * k * 0 + .8 * Math.sin((t - aT - .5) * 4) * k); if (k > .5) { DOORS.visible = false; SHELV.visible = true; } p = V(EX + lerp(.1, .5, clamp((t - aT) / 1.8)), 1.62, lerp(.8, 1.7, ease(clamp((t - aT) / 1.8)))); look = V(EX, 1.55, -2); fov = 50; }
+    else { const k = clamp((t - bT) / .9); DOORS.visible = false; SHELV.visible = true; stand(me, EX, -1.5, Math.PI, ID, .8); turnHead(me, .75 * Math.sin((t - bT) * 3.4)); lit(EX + 1.5, 3.4, 3, EX, 1.4, -3, 16); p = V(EX + .35, 1.6, lerp(2.2, 1.5, ease(k))); look = V(EX, 1.55, -3); fov = 58; }
+  } else if (shot === 'faces') {
+    // ---------- close: it turns its head, there is nothing on it. Wide: one too tall, one too short
+    const wT = W_('04', /some/i) - .15, k = clamp(st / (wT - s0)); hemi.intensity = 2.3;
+    if (t < wT) { const q = ease(clamp((t - W_('04', /have/i) + .3) / .7)); staffAt(S[2], SX, -1.0, lerp(-1.5, 0, q), ID, t, { tilt: .12 * q, look: -.25 * (1 - q) }); lit(SX + 1.6, 3, 1.4, SX, 1.6, -1, 16); const h = hpos(S[2]); p = V(SX + .05, h.y + .1, lerp(.75, .25, k)); look = V(lerp(h.x, SX, .3), h.y - .04, -1); fov = 44; }
+    else { const v = t - wT, D = L('04').end + .35 - wT; stand(me, SX + .5, -2.6, -.25, ID, .55); turnHead(me, clamp(1 - v / D * 2, -1, 1) * -.6, -.12); lit(SX + 2, 3.8, 3, SX, 1, -1.5, 18);
+      staffAt(S[0], SX + lerp(-1.55, 1.6, clamp(v / D) * .7), -1.9, Math.PI / 2, W1, t); staffAt(S[1], SX + lerp(1.5, -1.3, clamp(v / D) * .85), -.9, -Math.PI / 2, [{ clip: 'Walk_Loop', t0: 0, speed: 1.5 }], t); p = V(SX, 1.5, 2.7); look = V(SX, 1.3, -1.7); fov = 54; }
+  } else if (shot === 'ignore') {
+    // ---------- he waves right in front of one. It just walks past
+    const z = lerp(-3.4, .5, clamp(st / (L('05').end + .35 - s0))); hemi.intensity = 2.3; lit(SX + 2, 3.8, 3, SX, 1.2, -1.5, 18); stand(me, SX + .42, -1.35, -1.35 + .5 * clamp((z + 1.3)), ID, .35); staffAt(S[0], SX - .32, z, 0, W1, t); staffAt(S[5], SX - 1.9, -4.8 + st * .5, .15, W1, t);
+    const h = hpos(me); armTo(me, 'r', V(SX + .12, h.y + .2 + .04 * Math.sin(t * 14), -1.2 + .13 * Math.sin(t * 14))); p = V(SX + .1, 1.6, lerp(2.15, 2.4, u)); look = V(SX, 1.45, -1.6); fov = 52;
+  } else if (shot === 'out') {
+    // ---------- closing time: the light banks die one after another, from the far end up to him
+    const T0 = W_('06', /lights/i) - .25, step = .2, n = clamp(Math.floor((t - T0) / step) + 1, 0, 6), N = n / 6; stand(me, 0, -1.2, 0, ID, .4 + .5 * N, 0); turnHead(me, n ? 2.0 * ease(clamp((t - T0) / .4)) * (n < 5 ? 1 : .55) * .55 : 0);
+    if (n > 0) { bgc.setHex(NIGHT); fogc.copy(bgc); } scene.fog.density = [.02, .05, .075, .11, .16, .2, .3][n]; hemi.intensity = [2.6, 1.8, 1.4, .95, .75, .6, .5][n]; strips.forEach(m => { const far = [-99, -40, -28, -18, -10, -4, 99][n]; m.material.color.setHex(n === 6 ? 0x101216 : m.userData.z < far ? 0x101216 : 0xffffff); }); if (n === 6) hemi.color.setHex(0x8fa8d8);
+    lit(1, 5, 2, 0, 1.2, -1.2, [16, 15, 14, 13, 12, 10, 0][n]); if (n === 6) { rim.intensity = 4; rim.position.set(-.9, 2.6, -2.2); }
+    staffAt(S[3], -.75, -5.5, Math.PI, ID, t); staffAt(S[1], .9, -4.2, Math.PI * .8, ID, t); p = V(.25, 1.75, lerp(2.3, 1.9, u)); look = V(0, 1.75, -3); fov = 58; if (n) shake = .012 * Math.max(0, 1 - ((t - T0) % step) / .12);
+  } else if (shot === 'closed') {
+    // ---------- dark: every one of them turns round, and they all speak
+    day(0); scene.fog.density = .1; hemi.intensity = .55; const q = i => ease(clamp((st - .05 - i * .13) / .45)); const pos = [[.15, -2.6, 0], [-1.0, -2.3, 2], [1.05, -2.2, 1], [-.75, -4.4, 3], [.9, -4.5, 4], [-.05, -5.6, 6]];
+    pos.forEach(([x, z, si], i) => { const g = q(i), wk = ease(clamp((st - 1.4) / 2)) * .5; staffAt(S[si], x, z + wk, Math.PI * (1 - g) * (i % 2 ? 1 : -1), ID, t, { tilt: (i % 2 ? -1 : 1) * .28 * ease(clamp((st - 1.2) / .8)), nod: .1 }); });
+    lit(.4, 2.6, 1.8, 0, 1.4, -4, 21); key.color.setHex(0xb8ccf4); rim.intensity = 8; rim.position.set(.2, 3.4, -3.6); p = V(0, 1.55, lerp(1.0, .2, u)); look = V(0, 1.5, -3); fov = 54; shake = .003;
+  } else if (shot === 'attack') {
+    // ---------- running for his life, all of them right behind him
+    day(0); scene.fog.density = .085; hemi.intensity = .6; const z = -14 + st * 5.2, SP = [{ clip: 'Sprint_Loop', t0: 0 }], g = ease(clamp(u * 1.1)); stand(me, .1 + .06 * Math.sin(t * 5), z, 0, SP, 1, .5); turnHead(me, .7 * Math.max(0, Math.sin(st * 4)));
+    [[0, -.35, 2.3 - 1.25 * g, 0], [2, .75, 2.5 - .7 * g, .25], [3, -.95, 3.4 - .8 * g, .1], [1, .35, 3.0 - 1.0 * g, .4], [4, .1, 4.3 - .6 * g, .55], [6, -.5, 5.2 - .6 * g, .3]].forEach(([i, x, d, o]) => { staffAt(S[i], x, z - d, 0, [{ clip: 'Sprint_Loop', t0: 0, offset: o, speed: i === 1 ? 1.4 : .95 }], t, { lean: .1 }); if (i === 0 || i === 2) for (const s of ['l', 'r']) armTo(S[i], s, V(x + (s === 'l' ? .3 : -.3) * (1 - .3 * g), (i ? 1.12 : 1.42) + .1 * Math.sin(t * 13 + (s === 'l' ? 2 : 0)), z - d + .95)); });
+    lit(.5, 2.5, z + 3.4, 0, 1.2, z - 2, 15); key.color.setHex(0xc4d4f8); rim.intensity = 8; rim.position.set(-.8, 3, z - 1.6); p = V(.22, 1.5, z + 2.5); look = V(0, 1.45, z - 1); fov = 58; shake = .03; burn = .12;
+  } else if (shot === 'town') {
+    // ---------- a town behind a wall of furniture, torches burning. Then the board where somebody counts the days
+    day(0); scene.fog.density = .04; const wT = W_('09', /some/i) - .15; fl.forEach((l, i) => { l.intensity = (t < wT ? 13 : 9) * (.85 + .15 * Math.sin(t * 17 + i * 2) * Math.sin(t * 7.3 + i)); }); flames.forEach((f, i) => { f.scale.set(1 + .15 * Math.sin(t * 19 + i), 1 + .25 * Math.sin(t * 15 + i * 2), 1); });
+    if (t < wT) { const k = clamp(st / (wT - s0)); hemi.intensity = 1.3; stand(civ[0], TX - .1, -1.1, 0, [{ clip: 'Idle_Lantern_Loop', t0: 0 }], .1); stand(civ[1], TX + 1.38, -1.95, 0, [{ clip: 'Idle_Rail_Call', t0: 0 }], .1); civ[1].root.position.y = 2.95; stand(civ[2], TX - 1.38, -1.95, .2, [{ clip: 'Idle_FoldArms_Loop', t0: 0 }], .1); civ[2].root.position.y = 2.95; lit(TX + 2, 5, 5, TX, 1.8, -2, 9); key.color.setHex(0x9fb8ec); rim.color.setHex(0xffa040); rim.intensity = 6; rim.position.set(TX, 3.4, -3.4); p = V(TX + lerp(1.0, .15, k), lerp(1.2, 2.0, k), lerp(6.0, 4.9, k)); look = V(TX, 2.35, -2); fov = 56; }
+    else { const v = clamp((t - wT) / 2); hemi.intensity = 1.5; TALLY.position.z = 9; stand(civ[2], TX - .5, 8.8, Math.PI - .35, ID, .2); const hx_ = .02 + .05 * Math.sin(t * 9); armTo(civ[2], 'r', V(TX - .22 + hx_, 1.62 + .06 * Math.sin(t * 18), 8.16)); fl.forEach((l, i) => { l.position.z = 10.2; }); p = V(TX + lerp(.25, .1, v), 1.62, lerp(12.4, 11.7, v)); look = V(TX - .02, 1.5, 8); fov = 52; }
+    if (t < wT) fl.forEach(l => { l.position.z = -1.1; });
+  } else if (shot === 'moves') {
+    // ---------- the exit: right there. He blinks, and it is not
+    const bT = W_('10', /but/i) - .05, mT = W_('10', /moves/i) - .1; day(1); lit(2, 6, 3, 0, 1, -5, 14); stand(me, -.1, -.9 - .35 * st, Math.PI, t < bT ? W1 : ID, .3); staffAt(S[1], .95, -4 - .4 * st, Math.PI, W1, t); EXIT.visible = true; EXIT.scale.setScalar(1); const z = t < bT ? -8 : -40; EXIT.position.set(0, 0, z); EXIT.visible = t < bT || t > mT; if (t >= mT) EXIT.scale.setScalar(1.25); doorL.position.set(0, 1.5, z + 1); doorL.intensity = EXIT.visible ? 14 : 0;
+    const zz = t < bT ? 0 : ease(clamp((t - mT) / .35)); p = V(.5, 1.85, lerp(2.2, 1.6, u)); look = V(0, 1.5, -6); fov = lerp(50, 30, zz); scene.fog.density = lerp(.03, .012, zz); if (zz > 0) look.set(0, 1.9, -30);
+  } else if (shot === 'found') {
+    // ---------- he sees it. He runs
+    const rT = W_('11', /that/i) - .15; day(1); EXIT.visible = true; EXIT.position.set(0, 0, -20); doorL.position.set(0, 1.6, -18.8); doorL.intensity = 16;
+    if (t < rT) { stand(me, 0, -8, Math.PI, ID, .35); lit(1.5, 3, -11, 0, 1.6, -8, 14); hemi.intensity = 1.4; p = V(.12, 1.64, lerp(-9.6, -9.35, clamp(st))); look = V(0, 1.6, -8); fov = 46; staffAt(S[2], -.8, -4.5, 0, W1, t); }
+    else { const v = t - rT, z = -9 - 2.9 * v; stand(me, .0, z, Math.PI, [{ clip: 'Sprint_Loop', t0: 0 }], .2); lit(1, 5, z + 4, 0, 1.2, z - 2, 14); p = V(.35, 1.75, z + 2.3); look = V(0, 1.6, z - 4); fov = 58; shake = .015; staffAt(S[4], .95, -14.5, 0, ID, t); }
+  } else {
+    // ---------- a few steps from the door: thunk, thunk, thunk. The sign dies last. And the tall one is already behind him
+    const nT = [L('12').start - .02, L('12').start + .28, L('12').start + .58], n = nT.filter(x => t >= x).length, cT = L('12').start + 1.15; day(n < 3 ? 1 : 0); if (n && n < 3) { bgc.setHex(NIGHT); fogc.copy(bgc); hemi.intensity = [1.5, 1.05, .7][n]; scene.fog.density = [.03, .06, .1][n]; strips.forEach(m => m.material.color.setHex(0x101216)); }
+    EXIT.position.set(0, 0, -20); const X = -16.4;
+    if (t < cT) { EXIT.visible = true; exSign.material.color.setScalar(n >= 3 ? (t * 16 % 2 < 1 ? .2 : .9) : 1); doorL.position.set(0, 1.6, -18.8); doorL.intensity = n < 3 ? 16 : 7; exitM.color.setScalar(n < 3 ? 1 : .55); stand(me, 0, lerp(-14.6, X, ease(clamp(st / .5))), Math.PI, [{ clip: st < .35 ? 'Jog_Fwd_Loop' : 'Idle_No_Loop', t0: 0 }], .8); p = V(.4, 1.75, -13.2); look = V(0, 1.6, -19); fov = 54; }
+    else { const v = t - cT, D = tEnd + .4 - cT, k = ease(clamp(v / D)); hemi.intensity = .42; stand(me, 0, X, 0, ID, 1, .8); turnHead(me, .25 * Math.sin(v * 3) * (1 - k)); staffAt(S[0], -.2, X - lerp(2.1, .62, k), .06, [{ clip: 'Walk_Loop', t0: 0, speed: .7 }], t, { tilt: -.34 * k, nod: .28 * k, open: .75 }); const h = hpos(me);
+      const g = ease(clamp((k - .55) / .4)); if (g > 0) for (const s of ['l', 'r']) { const a = hpos(S[0], 'hand_' + s); armTo(S[0], s, a.lerp(V((s === 'l' ? 1 : -1) * .21, h.y - .1, X - .1), g)); }
+      staffAt(S[2], .85, X - 2.6, -.1, ID, t, { tilt: -.2 }); staffAt(S[1], -.95, X - 2.0, .1, ID, t); lit(.5, 1.5, X + 1.6, 0, 1.7, X, 7); key.color.setHex(0xffe8c8); rim.intensity = 8; rim.position.set(-.8, 2.9, X - 1.3); p = V(.02, h.y + .02, X + lerp(1.8, 1.6, k)); look = V(-.03, h.y + lerp(.05, .14, k), X); fov = 48; burn = .15 * k; shake = .003; }
+  }
+  if (shot !== 'dark') { exSign.material.color.setScalar(1); exitM.color.setScalar(1); }
+  // ---------------- camera
+  key.target.updateMatrixWorld(); p.add(V(Math.sin(t * 53) * shake, Math.sin(t * 47 + 1) * shake, 0)); cam.far = 90; cam.fov = fov; cam.position.copy(p); cam.updateProjectionMatrix(); cam.lookAt(look); cam.updateMatrixWorld(true);
+  retro.u.burn.value = burn; hx.clearRect(0, 0, 1080, 1920); retro.render(scene, cam, t);
+  // ---------------- HUD
+  let hud = '', over = ''; const RED = '#ff6070', YEL = '#ffd060', GRN = '#80ff9a', B = (s, y, z, c, o = 1) => T(s, 80, y, z, o, 700, 6, 'start', c);
+  if (shot === 'endless') hud = title('SCP-3008', 'EUCLID') + T('NARRATED BY', 80, 330, 24, .7, 400, 8) + T('D-4172', 80, 372, 32, 1, 500, 10, 'start', '#ffb070') + (t > W_('02', /never/i) ? B('10 KM² ... SO FAR', 455, 50, YEL) : '');
+  else if (shot === 'doors') { const bT = W_('03', /doors/i) - .15; hud = t > bT ? B('EXIT: GONE', 340, 58, RED, blink(t, 6)) : ''; }
+  else if (shot === 'faces') { const wT = W_('04', /some/i) - .15; hud = t < wT ? (t > W_('04', /faces/i) - .1 ? B('NO EYES. NO MOUTH.', 340, 50, YEL) : '') : ''; }
+  else if (shot === 'ignore') hud = B('LIGHTS ON', 330, 54, '#fff') + B('= THEY IGNORE YOU', 405, 50, GRN);
+  else if (shot === 'out') { const T0 = W_('06', /lights/i) - .25; hud = B(t < T0 ? '21:59' : '22:00', 370, 100, t < T0 ? '#fff' : RED); }
+  else if (shot === 'closed') hud = B('LIGHTS OFF', 330, 54, RED, blink(t, 4));
+  else if (shot === 'attack') hud = B('RUN', 370, 100, RED, blink(t, 7));
+  else if (shot === 'town') { const wT = W_('09', /some/i) - .15; hud = t < wT ? B('POPULATION: 50+', 330, 54, YEL) : ''; }
+  else if (shot === 'moves') { const bT = W_('10', /but/i) - .05; hud = (t < bT ? B('EXIT: 8 M', 330, 58, GRN) : t < W_('10', /moves/i) - .1 ? B('EXIT: ???', 330, 58, RED) : B('EXIT: 40 M', 330, 58, YEL)) + B('ONLY 14 PEOPLE GOT OUT', 405, 42, '#fff'); }
+  else if (shot === 'found') { const rT = W_('11', /that/i) - .15; hud = t > rT ? B('EXIT: ' + Math.max(4, Math.round(11 - 2.9 * (t - rT))) + ' M', 330, 58, GRN) : ''; }
+  else if (shot === 'dark') { const cT = L('12').start + 1.15; hud = t < cT ? B('EXIT: 4 M', 220, 58, RED, blink(t, 6)) : t < tEnd + .3 ? B('22:00', 370, 100, RED, blink(t, 5)) : ''; }
+  if (t >= tEnd + .45) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const dayShot = ['endless', 'doors', 'faces', 'ignore', 'moves', 'found'].includes(shot);
+  document.getElementById('c').innerHTML = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity="${dayShot ? .5 : .45}"/>` + (dayShot ? `<linearGradient id="tp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><rect width="${W}" height="560" fill="url(#tp)"/>` : '') + over + hud + caption(t) + endCard(t, TL.cardAt);
+};
+</script></body></html>
