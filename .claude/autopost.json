@@ -1,7 +1,7 @@
 {
-  "next": "episode",
-  "scp": null,
-  "fighter": null,
+  "next": "fight",
+  "scp": "3008",
+  "fighter": "gojo",
   "posted": [
     {
       "date": "2026-12-13",
@@ -98,6 +98,12 @@
       "title": "Megumi vs SCP-280: White Eyes Mean It's Leaving... Right? 👀 #shorts",
       "video_url": "https://www.youtube.com/watch?v=6MnkHjWnwyM",
       "publish_at": "2026-12-29T19:30:00+01:00"
+    },
+    {
+      "date": "2026-12-30",
+      "title": "I Walked Into IKEA... The Doors Were Gone 🚪 | SCP-3008 #shorts",
+      "video_url": "https://www.youtube.com/watch?v=hQBU5Ff3cA4",
+      "publish_at": "2026-12-30T19:30:00+01:00"
     }
   ],
   "requests": {
