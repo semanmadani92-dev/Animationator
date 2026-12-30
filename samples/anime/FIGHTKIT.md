@@ -131,3 +131,13 @@ curl -sLo h.7z $B/independent_nu_ljudbank-hits_and_punches.7z   # extract into h
 - A hero who turns: add up `SEQ.carry` steps rotated by the yaw of that moment (`POS`), so he turns in place.
 - Bulk keys in Blender 5: an object and its data can share one action. Use `strip.channelbag(anim_data.action_slot)`, not `channelbags[0]`.
 - Build + check 70 s; motion preview from the saved .blend in 4 ranges: about 6 min. Dec 28 2026: a "remote" Haiku helper was this same machine again; final rendered here, 3 ranges at once.
+
+## Crowds, bodies and an endless set (`gojo_vs_3008.py`)
+- `dress(ob)`: the CC0 mannequin's separate shells become one smooth skin (voxel remesh 13.5 mm, weights from the 6 nearest points, hands kept), clothes painted by vertex colour. Smoothing the shells without the remesh opens gaps.
+- `Staff(name, kind)`: too tall / too short bodies. Every bone `inherit_scale = "NONE"`, then a stretch per bone: no shear. The strike's hand is measured per kind, so each hand stops exactly on Infinity.
+- Legs run on distance covered (`stride` measured from the clip): walk and sprint at any speed, no sliding.
+- A horde: 4 running rigs copied 19 times under empties. A standing crowd: posed meshes frozen once and instanced, moved closer only while the lights blink off.
+- Endless store: 6 rack meshes instanced on a grid; lamps are one mesh whose brightness is the object colour (`emission_sampling = "NONE"`), switched off bank by bank. Holes for Purple: a boolean copy of 3 racks, swapped in as the ball passes.
+- Fight moves carry the hero sideways: put him back at a cut (`SHIFT`, with `cuts=` in `H.drive`).
+- Memory: a render of this scene takes about 3 GB. Three at once are fine, but not next to the voice model (8 GB): that killed a render.
+- Dec 30 2026: a "remote" Haiku helper was this same machine again (same `/proc/sys/kernel/random/boot_id`).

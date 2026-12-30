@@ -26,6 +26,7 @@ Put the lines for the models and SCPs a video uses in its YouTube description.
 - **SCP-1048 in `sukuna_vs_1048.py`** (Builder Bear, SCP-1048-A and SCP-1048-C, same article, by trennerdios, CC BY-SA 3.0): the bears, the ears, the corridor and the notice are procedural. No article images are used.
 - **SCP-178** "3-D Specs" by 91stCataclysm: https://scp-wiki.wikidot.com/scp-178. The entities in `gojo_vs_178.py` are original and procedural (the article only says large, bipedal and three parallel blades); the glasses are modelled from scratch, not the article image.
 - **SCP-023 (Black Shuck)** by Pig_catapult: https://scp-wiki.wikidot.com/scp-023, CC BY-SA 3.0. The dog, the crossroads, the burnt walls and the rubber plugs in `gojo_vs_023.py` are procedural. The article's image is not used. Gojo's lines are designed voices (Qwen3-TTS VoiceDesign), not anyone's real voice.
+- **SCP-3008 (A Perfectly Normal, Regular Old IKEA)** by Mortos: https://scp-wiki.wikidot.com/scp-3008, CC BY-SA 3.0. The store, the racks, the boxes and the exit in `gojo_vs_3008.py` are procedural; the staff are the CC0 Quaternius mannequin, re-skinned and stretched. The article's image is not used. Gojo's lines and the staff announcement are designed voices (Qwen3-TTS VoiceDesign), not anyone's real voice.
 
 ## Sound
 - Recorded CC0 effects from OpenGameArt: "37 hits/punches" (Independent.nu), "13 swishes", "100 CC0 SFX", "80 CC0 creature SFX" (used by the *_106_sfx.py, *_939_sfx.py and *_035_sfx.py mixes and beat_sfx.py).
