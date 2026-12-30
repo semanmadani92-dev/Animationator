@@ -1,5 +1,5 @@
 {
-  "next": "fight",
+  "next": "episode",
   "scp": "3008",
   "fighter": "gojo",
   "posted": [
@@ -145,5 +145,24 @@
   "skipped": [
     "UgzNsFpW_M00kU7rgml4AaABAg"
   ],
-  "last_review": "2026-12-28"
+  "last_review": "2026-12-28",
+  "pending": [
+    {
+      "made": "2026-12-30",
+      "title": "Gojo vs SCP-3008: Infinity vs The Endless IKEA 🚪 #shorts",
+      "file": "samples/anime/videos/gojo_vs_scp3008.mp4",
+      "branch": "anime-vs-scp",
+      "description": "Gojo has Infinity. SCP-3008 is a store that never ends. By day the faceless staff ignore him. Then the lights go out... 💡🚪\n\nBlue pulls, Hollow Purple erases, and there's still no back wall. So where did the exit go?\n\nWould Gojo ever get out? 👀 And which SCP should he fight next? Comment it 👇\n\nBased on SCP-3008 \"A Perfectly Normal, Regular Old IKEA\" by Mortos, from the SCP Wiki: https://scp-wiki.wikidot.com/scp-3008 (CC BY-SA 3.0). This video is also CC BY-SA 3.0.\n\nFan animation. Jujutsu Kaisen and its characters belong to Gege Akutami / Shueisha. Not affiliated with IKEA. Gojo model by risqi26. Staff model and animations: Quaternius (CC0). Motion capture: CMU Graphics Lab Motion Capture Database. Sounds: OpenGameArt (CC0). The voices are designed AI voices, not any real person's or voice actor's.\n\n#SCP #Gojo #JujutsuKaisen #SCP3008",
+      "tags": [
+        "SCP",
+        "SCP-3008",
+        "infinite IKEA",
+        "Gojo",
+        "Jujutsu Kaisen",
+        "SCP Foundation",
+        "Hollow Purple"
+      ],
+      "why": "Windsor refused the upload on 2026-12-30: weekly limit of 1 upload, resets Monday 2027-01-04 00:00 Pacific (09:00 Berlin). Not booked. First check the channel: the user may have uploaded it by hand."
+    }
+  ]
 }
