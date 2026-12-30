@@ -58,7 +58,7 @@ OFF2 = 884                      # and out again
 TB = 892                        # he turns round to us
 STAFF2 = 900                    # all of them: "The store is now closed..."
 BLIPS = [928, 954]              # the dark blinks, and every time they stand closer
-LINE7 = 968                     # "Okay. This might take a while."
+LINE7 = 948                     # "Okay. This might take a while."
 END = 1020
 S.render.fps = 30; S.frame_start, S.frame_end = 0, END
 INF_R = 0.66

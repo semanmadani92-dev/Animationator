@@ -25,8 +25,10 @@ def smp(name, rate=1.0, lp=0):
     return _c[k]
 
 
-def put(name, f, gain, pan=0.0, rate=1.0, lp=0):
-    y = smp(name, rate, lp); s = int(sec(f) * X.SR)
+def put(name, f, gain, pan=0.0, rate=1.0, lp=0, cut=None):
+    y = smp(name, rate, lp)
+    if cut: n = int(cut / rate * X.SR); y = y[:n] * np.clip((n - np.arange(min(n, len(y)))) / (.08 * X.SR), 0, 1)
+    s = int(sec(f) * X.SR)
     if s >= X.N or s < 0: return
     n = min(len(y), X.N - s); a = (pan + 1) * np.pi / 4; X.BUS[0, s:s + n] += gain * np.cos(a) * y[:n]; X.BUS[1, s:s + n] += gain * np.sin(a) * y[:n]
 
@@ -55,10 +57,10 @@ for f in range(44, B["off"], 15): step(f, .045, .3 * np.sin(f), .8); step(f + 6,
 for k in range(9): clunk(B["off"] + k * 2.1, .06 + .035 * k, .4 * (-1) ** k)
 boom(B["off"] + 19, .32, 44)
 # ---- the staff speak, turn, run
-def staff(f, g, crowd=False):
-    put(os.path.join(VO, "staff.wav"), f, g)
+def staff(f, g, crowd=False):         # the crowd only says the first sentence: "The store is now closed."
+    cut = 1.5 if crowd else None; put(os.path.join(VO, "staff.wav"), f, g, cut=cut)
     if crowd:
-        for k in range(7): put(os.path.join(VO, "staff.wav"), f + 1.2 * k + .7, g * .20, (-.9, .8, -.5, .5, -.2, .9, .1)[k], (.84, 1.08, .92, 1.18, .78, 1.0, .88)[k], 6)
+        for k in range(7): put(os.path.join(VO, "staff.wav"), f + 1.2 * k + .7, g * .20, (-.9, .8, -.5, .5, -.2, .9, .1)[k], (.84, 1.08, .92, 1.18, .78, 1.0, .88)[k], 6, cut)
 staff(B["staff"][0], .52); X.add(X.band(X.noise(), 200, 900) * X.env(sec(B["turn"]), sec(B["turn"]) + .05, sec(B["turn"]) + .1, sec(B["turn"]) + .3), .05)
 for k in range(46): step(B["rush"] + rng.uniform(0, 1.7) * 30, rng.uniform(.05, .11), rng.uniform(-.8, .8), rng.uniform(.8, 1.3))
 b = sec(B["rush"])
@@ -90,7 +92,9 @@ f = B["tt"] + 26; [X.add(np.sin(2 * np.pi * hz * t) * X.decay(sec(f) + d, .5, .0
 clunk(B["blink"][0], .3); clunk(B["blink"][1], .22); X.add(X.band(X.noise(), 90, 500) * X.env(b1, b1 + .1, b1 + .3, b1 + 1.2), .05)
 clunk(B["off2"], .4); boom(B["off2"] + 1, .42, 40); staff(B["staff"][1], .42, True)
 for f in B["blips"]: clunk(f, .3); boom(f + 2, .28, 44); [step(f + 3 + k, .09, .6 * (-1) ** k, .8) for k in range(3)]
-for ln in B["lines"]: put(os.path.join(VO, ln["file"]), ln["frame"], .66)
+for ln in B["lines"]:                    # everything else ducks under his lines
+    n = len(smp(os.path.join(VO, ln["file"]))) / X.SR; a = sec(ln["frame"]); X.BUS *= 1 - .5 * X.env(a - .1, a + .05, a + n - .05, a + n + .15)
+for ln in B["lines"]: put(os.path.join(VO, ln["file"]), ln["frame"], .8 if ln["file"] in ("gojo5.wav", "gojo7.wav") else .66)
 
 mix = X.BUS / max(1.0, np.abs(X.BUS).max() / 0.9); mix *= 1 - X.smooth((t - (t[-1] - 0.25)) / 0.25)
 tmp = OUT + ".raw.wav"; sf.write(tmp, mix.T.astype(np.float32), X.SR)
