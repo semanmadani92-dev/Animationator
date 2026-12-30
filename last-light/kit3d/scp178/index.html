@@ -1,0 +1,264 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #h,#c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<canvas id="h" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-178 "3-D Specs", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Lore shown on screen (scp-wiki SCP-178 by 91stCataclysm): white cardboard 3-D glasses, blue left lens, red right lens;
+// worn, you see large bipedal entities all around you; they are docile, silent and curious (they lean over your shoulder);
+// interacting with one brings sudden cuts, always three parallel claws, until the wearer is dead; cameras record no entity.
+// What they look like beyond "large, bipedal, three claws" is our own design. Tests are run remotely (no staff in the room).
+// Hook format: first and last shots share the framing. Open: glasses on, one leans at his face. End: glasses off, empty room,
+// then the glasses slide over OUR view and it is still there. That loops into the opening.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const gCanvas = document.getElementById('g'), hx = document.getElementById('h').getContext('2d');
+const renderer = makeRenderer(gCanvas), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020304); scene.fog = new THREE.FogExp2(0x05070a, .05);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .02, 80);
+let seed = 178; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const cyl = (r1, r2, h, c, o, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), lam(c, o));
+const sph = (r, c, o, a = 8, b = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, a, b), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = cv; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k, k, k * 1.05], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x4a4e52) => put(parent, box(w, h, .14, c), x, y, z, ry);
+
+
+// =========== TEST CHAMBER: x -3..3, z -2.8..4.8. The table is at the origin, D-4172 sits behind it facing +z ===========
+const ROOM = new THREE.Group(); scene.add(ROOM);
+put(ROOM, tiles(6, 7.6, .3), 0, 0, 1); put(ROOM, box(6, .1, 7.6, 0x24272a), 0, 3.5, 1);
+wall(ROOM, 7.6, 3.5, -3, 1.75, 1, Math.PI / 2, 0x68707a); wall(ROOM, 7.6, 3.5, 3, 1.75, 1, Math.PI / 2, 0x68707a);
+wall(ROOM, 6, 3.5, 0, 1.75, -2.8, 0, 0x6c747e); wall(ROOM, 6, 3.5, 0, 1.75, 4.8, 0, 0x6c747e);
+for (const z of [-2.72, 4.72]) put(ROOM, box(6, .14, .03, 0xb08a20), 0, 1.0, z);
+for (const x of [-2.92, 2.92]) put(ROOM, box(.03, .14, 7.6, 0xb08a20), x, 1.0, 1);
+put(ROOM, box(1.1, 2.2, .08, 0x2e353c), .9, 1.1, 4.72); put(ROOM, box(.4, .3, .1, 0x9fc4ff, { emissive: 0x20304a }), .9, 1.7, 4.71); put(ROOM, box(.06, .2, .1, 0xc0c4c8), .5, 1.05, 4.67);
+put(ROOM, sign(['TEST CHAMBER 14'], 1.5, .26, '#1a1e22', '#d8dce0', 'bold 52px Inter, Arial'), -1.3, 2.45, 4.7, Math.PI);
+const warn = put(ROOM, sign(['DO NOT INTERACT'], 1.5, .26, '#8a1616', '#ffffff', 'bold 52px Inter, Arial'), 0, 2.35, -2.7);
+const camBox = put(ROOM, box(.16, .14, .3, 0xd0d4d8), -2.6, 3.0, 4.3); camBox.lookAt(0, 1, 0); const camLed = put(ROOM, sph(.025, 0xff2010, { emissive: 0xff2010 }), -2.45, 2.98, 4.12);
+const TABLE = new THREE.Group(); scene.add(TABLE); const TY = .78;
+put(TABLE, box(1.3, .05, .75, 0x9aa2aa), 0, TY - .025, .1); for (const x of [-.58, .58]) for (const z of [-.2, .4]) put(TABLE, box(.05, TY, .05, 0x3a4046), x, TY / 2, z);
+const paper = put(TABLE, box(.24, .006, .32, 0xf0ece0), -.12, TY + .004, .02); 
+const chair = new THREE.Group(); scene.add(chair); put(chair, box(.48, .05, .46, 0x3a4046), 0, .42, -.72); put(chair, box(.48, .5, .05, 0x3a4046), 0, .72, -.97); for (const x of [-.2, .2]) for (const z of [-.9, -.52]) put(chair, box(.04, .42, .04, 0x2a3036), x, .21, z);
+const lamps = [[0, .2], [0, 3]].map(([x, z]) => { const l = new THREE.PointLight(0xe8f0ff, 7, 9, 1.1); l.position.set(x, 3.2, z); ROOM.add(l); return [l, put(ROOM, box(1.2, .04, .3, 0xf0f4ff, { emissive: 0xc0c8d8 }), x, 3.43, z)]; });
+const hemi = new THREE.HemisphereLight(0x9aa6b8, 0x1c1a18, .8); scene.add(hemi);
+const key = new THREE.SpotLight(0xe8eeff, 0, 7, .6, .6, 1.1); scene.add(key, key.target);
+const redL = new THREE.PointLight(0xff2a1a, 0, 6, 1.1); scene.add(redL);
+
+// =========== the glasses (white cardboard; blue left lens, red right lens; the wearer faces +z, his left is +x) ===========
+function makeGlasses(w) { const g = new THREE.Group(), h = w * .36, bar = w * .06, CARD = 0xf4f0e6;
+  const part = (a, b, x, y, z = 0, d = .004, c = CARD, o) => { const m = box(a, b, d, c, o); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  part(w, bar, 0, h / 2); part(w, bar, 0, -h / 2); part(bar, h, -w / 2 + bar / 2, 0); part(bar, h, w / 2 - bar / 2, 0); part(w * .12, h, 0, 0);
+  const lw = w * .39, lh = h - bar; for (const [sx, c, e] of [[1, 0x1f62ff, 0x0c2c9a], [-1, 0xff2020, 0x8a0808]]) part(lw, lh, sx * w * .245, 0, 0, .002, c, { emissive: e });
+  for (const sx of [-1, 1]) { const m = box(.004, bar * 1.6, w * .85, CARD); m.position.set(sx * w / 2, h * .15, -w * .42); g.add(m); }
+  return g; }
+
+// =========== an entity: large, bipedal, three tapered claws on each hand; pale, with red and cyan 3-D fringes ===========
+const SKINM = lam(0x8d97a6), DARK = lam(0x07080a), CLAW = lam(0xe4e0d0), GLINT = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const fr = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }); const FR = fr(0xff1808), FC = fr(0x0878ff);
+const Y = V(0, 1, 0);
+function makeEntity() {
+  const g = new THREE.Group(), core = new THREE.Group(), red = new THREE.Group(), cyan = new THREE.Group(); g.add(core, red, cyan); scene.add(g);
+  const tri = [];
+  const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; core.add(m); const a = new THREE.Mesh(geo, FR), b = new THREE.Mesh(geo, FC); red.add(a); cyan.add(b); tri.push([m, a, b]); return m; };
+  const segm = (r1, r2, mat = SKINM, n = 7) => { const q = new THREE.CylinderGeometry(r2, r1, 1, n); q.translate(0, .5, 0); return mk(q, mat); };
+  const ball = (r, mat = SKINM) => mk(new THREE.SphereGeometry(r, 8, 6), mat);
+  const e = { g, red, cyan, tri, belly: segm(.13, .2), chest: segm(.2, .25), hump: ball(.24), neck: segm(.1, .075), head: ball(.17), jaw: ball(.12),
+    eyes: [0, 1].map(() => ball(.03, DARK)), glint: [0, 1].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(.0055, 5, 4), GLINT); core.add(m); return m; }),
+    ribs: [0, 1, 2, 3].map(() => segm(.02, .02, DARK, 4)),
+    legs: [0, 1].map(() => [segm(.12, .08), segm(.08, .05), segm(.075, .04)]),
+    arms: [0, 1].map(() => ({ up: segm(.09, .065), lo: segm(.065, .055), hand: ball(.075), f: [0, 1, 2].map(() => segm(.032, .003, CLAW, 5)) })) };
+  return e; }
+function seg(m, a, b) { const d = b.clone().sub(a), L = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.scale.set(1, Math.max(L, .001), 1); }
+function ik(S, T, la, lb, pole) { const dv = T.clone().sub(S), d = Math.min(dv.length(), (la + lb) * .995); dv.normalize();
+  const along = (la * la - lb * lb + d * d) / (2 * d), hh = Math.sqrt(Math.max(la * la - along * along, 0)); const p = pole.clone().sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  return [S.clone().add(dv.clone().multiplyScalar(along)).add(p.multiplyScalar(hh)), S.clone().add(dv.multiplyScalar(d))]; }
+
+// root on the floor, yaw, o: {bend (rad), hands [2 world points], look (world point), tilt, claw [2 directions], neckT (world point for the head)}
+function poseEntity(e, root, yaw, t, o = {}) {
+  e.g.visible = true; const H = o.H || 2.75, f = V(Math.sin(yaw), 0, Math.cos(yaw)), s = V(Math.cos(yaw), 0, -Math.sin(yaw)), U = V(0, 1, 0), br = Math.sin(t * 1.6 + root.x * 3) * .015;
+  const at = (o0, x, y, z) => o0.clone().add(s.clone().multiplyScalar(x)).add(U.clone().multiplyScalar(y)).add(f.clone().multiplyScalar(z));
+  const b = (o.bend || .18) + br, hip = at(root, 0, H * .43, -Math.sin(b) * .25), mid = at(hip, 0, Math.cos(b * .6) * H * .15, Math.sin(b * .6) * H * .15), chest = at(mid, 0, Math.cos(b) * H * .18, Math.sin(b) * H * .18);
+  const nd = V(0, 0, 0).add(U.clone().multiplyScalar(Math.cos(b + .5))).add(f.clone().multiplyScalar(Math.sin(b + .5)));
+  const headP = o.neckT ? o.neckT.clone() : chest.clone().add(nd.multiplyScalar(.36));
+  seg(e.belly, hip, mid); seg(e.chest, mid, chest); e.hump.position.copy(chest); e.hump.scale.set(1.15, .8, .9); e.hump.rotation.set(0, yaw, 0); seg(e.neck, chest, headP);
+  const look = o.look || at(headP, 0, -.2, 2), q = new THREE.Matrix4().lookAt(look, headP, U), hq = new THREE.Quaternion().setFromRotationMatrix(q).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), o.tilt || 0));
+  const hp = (x, y, z) => headP.clone().add(V(x, y, z).applyQuaternion(hq));
+  e.head.position.copy(headP); e.head.quaternion.copy(hq); e.head.scale.set(.82, 1.25, 1.0); e.jaw.position.copy(hp(0, -.13, .06)); e.jaw.quaternion.copy(hq); e.jaw.scale.set(.75, .9, 1.0);
+  e.eyes.forEach((m, i) => { const sx = i ? 1 : -1; m.position.copy(hp(sx * .062, .03, .145)); m.quaternion.copy(hq); m.scale.set(1, 1.35, .6); e.glint[i].position.copy(hp(sx * .062, .035, .165)); });
+  e.ribs.forEach((m, i) => { const c = mid.clone().lerp(chest, .15 + i * .22), n = f.clone().multiplyScalar(Math.cos(b)).add(U.clone().multiplyScalar(-Math.sin(b))).multiplyScalar(.215 + i * .008); seg(m, c.clone().add(n).add(s.clone().multiplyScalar(-.1)), c.clone().add(n).add(s.clone().multiplyScalar(.1))); });
+  e.legs.forEach(([a, c, d], i) => { const sx = i ? 1 : -1, step = o.walk ? Math.sin(o.walk + (i ? Math.PI : 0)) : 0, foot = at(root, sx * .22, .05 + Math.max(0, step) * .1, (i ? .08 : -.08) + step * .25), h0 = at(hip, sx * .13, 0, 0);
+    const [knee, ank] = ik(h0, foot, H * .235, H * .235, f.clone().add(V(0, .1, 0))); seg(a, h0, knee); seg(c, knee, ank); seg(d, ank, at(ank, sx * .03, -.03, .27)); });
+  e.arms.forEach((a, i) => { const sx = i ? 1 : -1, sh = at(chest, sx * .27, -.03, 0), T_ = (o.hands && o.hands[i]) || at(root, sx * .42, H * .3, .25 + .04 * Math.sin(t * 1.3 + i * 2));
+    const [el, hand] = ik(sh, T_, H * .26, H * .26, s.clone().multiplyScalar(sx).add(f.clone().multiplyScalar(-.5))); seg(a.up, sh, el); seg(a.lo, el, hand); a.hand.position.copy(hand);
+    const dir = (o.claw && o.claw[i]) ? o.claw[i].clone().normalize() : hand.clone().sub(el).normalize().lerp(V(0, -1, 0), .5).normalize();
+    let ax = s.clone().sub(dir.clone().multiplyScalar(s.dot(dir))); if (ax.length() < .1) ax = f.clone(); ax.normalize();
+    a.f.forEach((m, k) => { const d = dir.clone().add(ax.clone().multiplyScalar((k - 1) * (.28 + .05 * Math.sin(t * 2 + k)))).normalize(); seg(m, hand.clone().add(ax.clone().multiplyScalar((k - 1) * .045)), hand.clone().add(d.multiplyScalar([.24, .3, .22][k]))); }); });
+  for (const [m, a, c] of e.tri) for (const n of [a, c]) { n.position.copy(m.position); n.quaternion.copy(m.quaternion); n.scale.copy(m.scale); }
+}
+const ents = [0, 1, 2, 3, 4, 5].map(makeEntity);
+
+// =========== people ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }), sub = makeHuman(lib, { number: 'D-6021', skin: 0xb98a6a });
+for (const h of [me, sub]) scene.add(shadowy(h.root));
+function wearGlasses(h) { h.root.updateMatrixWorld(true); const hc = h.head.getCenter(V(0, 0, 0)), hs = h.head.getSize(V(0, 0, 0)), g = makeGlasses(hs.x * 1.12); g.position.set(hc.x, hc.y + hs.y * .03, h.head.max.z + .012); h.root.add(g); h.bone('Head').attach(g); return g; }
+const meGl = wearGlasses(me), subGl = wearGlasses(sub);
+const looseGl = makeGlasses(.2); scene.add(looseGl);
+// three parallel cuts, in sets, on the test subject (hidden until they appear)
+const CUT = new THREE.MeshBasicMaterial({ color: 0xd81414, side: THREE.DoubleSide });
+const cutSets = []; { sub.root.updateMatrixWorld(true); const meshes = []; sub.root.traverse(n => { if (n.isSkinnedMesh) meshes.push(n); }); const ray = new THREE.Raycaster(), c = sub.chest.getCenter(V(0, 0, 0)), cs = sub.chest.getSize(V(0, 0, 0));
+  for (const [ox, oy, rot, bn, dz] of [[0, 0, .6, 'spine_03', 1], [0, -.17, -.5, 'spine_02', 1], [.03, .02, -.6, 'spine_03', -1], [-.02, -.18, .5, 'spine_02', -1]]) { const set = [];
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) { const u = (j - 2) * .055, x = c.x + ox + Math.cos(rot) * u - Math.sin(rot) * (k - 1) * .06, y = c.y + oy + Math.sin(rot) * u + Math.cos(rot) * (k - 1) * .06;
+      ray.set(V(x, y, 5 * dz), V(0, 0, -dz)); const hit = ray.intersectObjects(meshes, false)[0]; if (!hit) continue; const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(.062, .026 * (1 - Math.abs(j - 2) * .28)), CUT); m.position.copy(hit.point).addScaledVector(n, .006); m.lookAt(m.position.clone().add(n)); m.rotateZ(dz > 0 ? rot : -rot); sub.root.add(m); sub.bone(bn).attach(m); m.visible = false; set.push(m); }
+    cutSets.push(set); } }
+const pool = put(scene, new THREE.Mesh(new THREE.CircleGeometry(1, 12), lam(0x5a0808)), 0, .012, 0); pool.rotation.x = -Math.PI / 2;
+function aim(b, childW, targetW) {
+  const p = b.getWorldPosition(V(0, 0, 0)), q = new THREE.Quaternion().setFromUnitVectors(childW.clone().sub(p).normalize(), targetW.clone().sub(p).normalize());
+  const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); b.updateMatrixWorld(true);
+}
+function armTo(h, s, T) {
+  h.root.updateMatrixWorld(true);
+  const ua = h.bone('upperarm_' + s), la = h.bone('lowerarm_' + s), hd = h.bone('hand_' + s);
+  const S = ua.getWorldPosition(V(0, 0, 0)), E = la.getWorldPosition(V(0, 0, 0)), Hn = hd.getWorldPosition(V(0, 0, 0));
+  const a = E.distanceTo(S), b = Hn.distanceTo(E), dv = T.clone().sub(S), d = Math.min(dv.length(), (a + b) * .995); dv.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(a * a - along * along, 0));
+  const side = V(s === 'r' ? -1 : 1, 0, 0).applyQuaternion(h.root.quaternion);
+  let pole = V(0, -1, 0).add(side.multiplyScalar(.6)); pole.sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  aim(ua, E, S.clone().add(dv.clone().multiplyScalar(along)).add(pole.multiplyScalar(hh)));
+  aim(la, hd.getWorldPosition(V(0, 0, 0)), S.clone().add(dv.multiplyScalar(d)));
+}
+
+// =========== the glasses over OUR view: entities are drawn only inside the lenses ===========
+const VIEW = { w: 1180, h: 900, lw: 470, lh: 690 };
+function lensOverlay(img, dx, dy, rot) { hx.save(); hx.translate(540 + dx, 1000 + dy); hx.rotate(rot);
+  const lens = s => { hx.beginPath(); hx.roundRect(s > 0 ? 35 : -35 - VIEW.lw, -VIEW.lh / 2, VIEW.lw, VIEW.lh, 26); };
+  hx.shadowColor = 'rgba(0,0,0,.7)'; hx.shadowBlur = 40; hx.fillStyle = '#e9e4d6';
+  hx.beginPath(); hx.roundRect(-VIEW.w / 2, -VIEW.h / 2, VIEW.w, VIEW.h, 30); for (const s of [-1, 1]) hx.roundRect(s > 0 ? 35 : -35 - VIEW.lw, -VIEW.lh / 2, VIEW.lw, VIEW.lh, 26); hx.fill('evenodd'); hx.shadowBlur = 0;
+  hx.strokeStyle = '#b8b09c'; hx.lineWidth = 6; for (const s of [-1, 1]) { lens(s); hx.stroke(); }
+  hx.fillStyle = 'rgba(120,100,60,.18)'; hx.fillRect(-VIEW.w / 2, VIEW.h / 2 - 34, VIEW.w, 34);
+  for (const s of [-1, 1]) { hx.save(); lens(s); hx.clip(); hx.save(); hx.rotate(-rot); hx.translate(-540 - dx, -1000 - dy); hx.drawImage(img, 0, 0); hx.restore();
+    hx.globalCompositeOperation = 'multiply'; hx.fillStyle = s < 0 ? '#6f9cff' : '#ff7a70'; hx.fillRect(-VIEW.w, -VIEW.h, VIEW.w * 2, VIEW.h * 2);
+    hx.globalCompositeOperation = 'screen'; hx.fillStyle = s < 0 ? 'rgba(0,30,110,.35)' : 'rgba(110,8,0,.32)'; hx.fillRect(-VIEW.w, -VIEW.h, VIEW.w * 2, VIEW.h * 2); hx.restore(); }
+  hx.restore(); }
+const buf = document.createElement('canvas'); buf.width = 1080; buf.height = 1920; const bx = buf.getContext('2d');
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re);
+  const tEnd = L('11').end, loopStart = L('11').start - .05, order = ['02', '03', '05', '06', '07', '08', '09', '10'];
+  const names = { '02': 'table', '03': 'pov', '05': 'huge', '06': 'shoulder', '07': 'touch', '08': 'slash', '09': 'cctv', '10': 'off' };
+  let shot = 'face'; const open1 = t < L('02').start - .05, endL = t >= loopStart; if (!open1 && !endL) for (const id of order) if (t >= L(id).start - .05) shot = names[id];
+  const onT = L('04').start - .05, silentT = W_('05', /sound/i), leanT = W_('06', /leaned/i), curT = W_('06', /curious/i), reachT = W_('07', /reached/i), touchT = W_('07', /touched/i),
+        clawsT = W_('08', /claws/i), overT = W_('08', /over/i), nothT = W_('09', /nothing/i), cutsT = W_('09', /cuts/i), tookT = W_('10', /took/i), offT = W_('10', /off/i), seeT = W_('11', /see/i), standT = W_('11', /standing/i);
+  me.root.visible = false; sub.root.visible = false; ents.forEach(e => e.g.visible = false); cutSets.flat().forEach(m => m.visible = false); pool.visible = false; looseGl.visible = false; paper.visible = true; meGl.visible = true; subGl.visible = true; chair.visible = true; TABLE.visible = true;
+  key.intensity = 0; redL.intensity = 0; hemi.intensity = .8; for (const [l] of lamps) l.intensity = 7; camLed.visible = blink(t, 2) > .5; camBox.visible = true; lamps[1][1].visible = true; warn.visible = !endL;
+  let p, look, fov = 50, burn = 0, shake = 0, lensIn = null, hideOutside = false;
+  const sit = (f, tears = 0) => { me.root.visible = true; me.root.position.set(0, 0, -.5); me.root.rotation.y = 0; pose(me, [{ clip: 'Sitting_Idle_Loop', t0: 0 }], t); setFear(me, f, t, tears); bodyFear(me, f, t); me.root.updateMatrixWorld(true); return me.bone('Head').getWorldPosition(V(0, 0, 0)); };
+
+  if (shot === 'face') {
+    // ---------- open: glasses on, one leans in beside his face. End: glasses off, nothing there... until the glasses cover our view
+    const k = open1 ? clamp(t / (L('02').start)) : clamp((t - loopStart) / (tEnd - loopStart)); const hp = sit(1, open1 ? .4 : .8); meGl.visible = open1;
+    if (!open1) { me.bone('Head').rotation.y += .35 * Math.sin((t - loopStart) * 2.6); me.root.updateMatrixWorld(true); }
+    const c = open1 ? ease(k) : .9, nk = hp.clone().add(V(lerp(.42, .27, c), .17 + .01 * Math.sin(t * 2), .02));
+    poseEntity(ents[0], V(.75, 0, -1.5), -.45, t, { bend: 1.05, neckT: nk, look: open1 ? hp.clone().add(V(-.1, .1, .35)) : V(.05, 1.35, 1.2), tilt: .25 * Math.sin(t * 1.5), hands: [hp.clone().add(V(-.33, .02 + .02 * Math.sin(t * 3), .12)), V(.75, .85, -.35)], claw: [V(.5, -.5, .4), V(-.2, -1, .3)] });
+    poseEntity(ents[1], V(-1.15, 0, -1.9), .3, t, { bend: .4, look: hp, tilt: .2 }); 
+    key.intensity = 9; key.position.copy(hp).add(V(-.5, .5, 1.5)); key.target.position.copy(hp).add(V(.1, .05, 0)); redL.intensity = 2.5; redL.position.set(1.4, 2.3, -.9); hemi.intensity = .5; for (const [l] of lamps) l.intensity = 2.5;
+    p = V(lerp(.12, .1, k), 1.4, lerp(.75, .62, k)); look = V(.12, 1.36, -.6); fov = 50; burn = .1; shake = .0015;
+    if (endL) { const a = ease(clamp((t - (standT - .75)) / .4)); lensIn = [0, lerp(1500, -40, a), lerp(.25, -.02, a) + .008 * Math.sin(t * 3)]; }
+  } else if (shot === 'table') {
+    // ---------- the glasses are pushed over to him
+    const u = prog('02'), k = ease(clamp((t - L('02').start) / .7)); const hp = sit(.35); meGl.visible = false; looseGl.visible = true;
+    me.bone('Head').rotation.x += .25; const gz = lerp(.75, .12, k); looseGl.position.set(.06, TY + .045, gz); looseGl.rotation.set(-.35, lerp(1.2, .12, k), 0); looseGl.scale.setScalar(1.25);
+    const r = ease(clamp((t - L('02').start - 1.1) / .8)); armTo(me, 'r', V(-.3, .95, -.15).lerp(V(-.07, TY + .06, .1), r));
+    paper.visible = false; key.intensity = 7; key.position.set(-.5, 2.1, 1.3); key.target.position.set(0, .9, 0);
+    p = V(lerp(.42, .3, u), lerp(1.12, 1.06, u), lerp(1.05, .82, u)); look = V(.02, .98, -.15); fov = 48;
+  } else if (shot === 'pov') {
+    // ---------- his eyes: the empty room. Then the glasses come down, and it is full
+    const u = clamp((t - L('03').start) / (L('05').start - L('03').start)), hp = V(0, 1.32, -.42);
+    poseEntity(ents[0], V(-.55, 0, 2.5), Math.PI - .2, t, { bend: .85, look: hp, tilt: .3 * Math.sin(t * 1.2) });
+    poseEntity(ents[1], V(.55, 0, 2.7), Math.PI + .2, t, { bend: .65, look: hp, tilt: -.25 * Math.sin(t * 1.5) });
+    poseEntity(ents[2], V(0.05, 0, 3.9), Math.PI, t, { bend: .1, look: hp }); poseEntity(ents[3], V(-1.25, 0, 3.8), Math.PI - .4, t, { bend: .1, look: hp }); poseEntity(ents[4], V(1.3, 0, 3.9), Math.PI + .4, t, { bend: .12, look: hp });
+    lamps[1][1].visible = false; const pan = t < onT ? .28 * Math.sin((t - L('03').start) * 2.2) : .28 * Math.sin((onT - L('03').start) * 2.2) * (1 - ease(clamp((t - onT) / .4)));
+    p = hp.clone(); const a = ease(clamp((t - onT + .15) / .35)); look = V(pan * 4, lerp(1.5, 1.95, a), 3); fov = 62; if (a > 0) { lensIn = [6 * Math.sin(t * 5), lerp(-1650, -60, a), lerp(-.2, .012 * Math.sin(t * 2), a)]; } shake = t > onT + .2 ? .004 : .001;
+  } else if (shot === 'huge') {
+    // ---------- low angle: it stands behind him, three metres of it, and makes no sound
+    const u = prog('05'); const hp = sit(.9, .3); me.bone('Head').rotation.x += .1;
+    poseEntity(ents[0], V(.35, 0, -1.35), -.1, t, { bend: lerp(.12, .5, ease(u)), look: hp.clone().add(V(0, .1, 0)), tilt: .2 * Math.sin(t * 1.4), H: 2.95 });
+    poseEntity(ents[1], V(-1.5, 0, -1.7 + .4 * u), .5, t, { bend: .25, look: hp, walk: t * 3 }); poseEntity(ents[2], V(1.75, 0, -1.6), -.6, t, { bend: .3, look: hp, tilt: .3 });
+    key.intensity = 8; key.position.set(-1.2, 1.0, 1.8); key.target.position.set(.2, 1.7, -1.2); p = V(lerp(-.75, -.55, u), lerp(.95, .85, u), lerp(1.75, 1.55, u)); look = V(.1, lerp(1.35, 1.7, ease(u)), -.9); fov = 62; burn = .05;
+  } else if (shot === 'shoulder') {
+    // ---------- he writes; one bends down to read over his shoulder
+    const u = prog('06'), hp = sit(.7, 0), l = ease(clamp((t - leanT + .35) / .9)), tl2 = t > curT - .1 ? .45 * ease(clamp((t - curT + .1) / .3)) : 0; me.bone('Head').rotation.x += .3; me.root.updateMatrixWorld(true);
+    armTo(me, 'r', V(-.12 + .05 * Math.sin(t * 9), TY + .06, .02 + .02 * Math.sin(t * 13)));
+    warn.visible = false; const upP = V(.42, 2.35, -1.0), dn = hp.clone().add(V(.27, .27, .1));
+    poseEntity(ents[0], V(.55, 0, -1.55), -.2, t, { bend: lerp(.25, 1.1, l), neckT: upP.lerp(dn, l), look: V(-.12, TY, .05), tilt: tl2, hands: [V(-.42, lerp(1.3, 1.0, l), -.75), V(.62, lerp(1.2, .92, l), -.3)] });
+    key.intensity = 7; key.position.set(-1.3, 1.9, 1.2); key.target.position.set(.1, 1.3, -.4); p = V(lerp(-.95, -.75, u), lerp(1.55, 1.45, u), lerp(.95, .8, u)); look = V(.1, 1.33, -.45); fov = 54;
+  } else if (['touch', 'slash', 'cctv'].includes(shot)) {
+    // ---------- D-6021 touches one. In the test: three claws. On the recording: nobody there, only the cuts
+    TABLE.visible = false; chair.visible = false; sub.root.visible = true; const SP = V(-.38, 0, 1.6), EP = V(.75, 0, 1.6); sub.root.position.copy(SP); sub.root.rotation.y = Math.PI / 2 - .55;
+    const cc = shot === 'cctv', t0 = cc ? L('09').start : L('08').start - .05, hits = cc ? [t0 + .3, t0 + .65, t0 + 1.0] : [clawsT, clawsT + .55, overT + .15], tch = shot === 'touch' ? touchT : -9, hN = hits.filter(h => t >= h).length, fall = hits[2] + .12;
+    const segs = [{ clip: 'Idle_Loop', t0: 0 }]; if (shot !== 'touch') { hits.slice(0, 2).forEach(h => { if (t >= h) segs.push({ clip: 'Hit_Chest', t0: h, hold: true, speed: 1.1 }); }); if (t >= fall) segs.push({ clip: 'Death01', t0: fall, hold: true, speed: 1.1 }); }
+    pose(sub, segs, t, .1); setFear(sub, hN ? 1 : .15, t); bodyFear(sub, hN && t < fall ? .9 : .1, t, 0); sub.root.updateMatrixWorld(true);
+    const r = shot === 'touch' ? ease(clamp((t - reachT + .2) / Math.max(.3, touchT - reachT + .1))) : t < hits[0] ? 1 : 0, handE = V(.17, 1.19, 1.62);
+    if (r > 0) armTo(sub, 'r', sub.bone('hand_r').getWorldPosition(V(0, 0, 0)).lerp(V(.12, 1.25, 1.62), r));
+    cutSets.forEach((s, i) => s.forEach(m => m.visible = shot !== 'touch' && hN > [0, 1, 2, 2][i]));
+    if (hN >= 3) { const g = clamp((t - fall - .5) / 1.2); pool.visible = g > 0; { const c = sub.bone('spine_02').getWorldPosition(V(0, 0, 0)); pool.position.set(c.x, .012, c.z + .1); }; pool.scale.set(.55 * g + .001, .42 * g + .001, 1); }
+    if (!cc) { const hd = sub.bone('Head').getWorldPosition(V(0, 0, 0));
+      if (shot === 'touch') { if (r > .8) handE.lerp(sub.bone('hand_r').getWorldPosition(V(0, 0, 0)).add(V(.17, -.03, .02)), clamp((r - .8) * 5)); const n = ease(clamp((t - touchT) / .25)); poseEntity(ents[0], EP, -Math.PI / 2, t, { bend: .5, look: V(.12, 1.25, 1.62).lerp(hd, n), tilt: lerp(.35 * Math.sin(t * 1.5), 0, n), hands: [V(.6, 1.0, 1.15), handE], claw: [null, V(-.6, -.7, 0)] }); }
+      else { // swings: raise, then rip down across the chest
+        let k = -1; hits.forEach((h, i) => { if (t > h - .3) k = i; }); const h = k < 0 ? hits[0] : hits[k], a = clamp((t - h + .3) / .22), d = ease(clamp((t - h + .06) / .14)), side = k === 1 ? 0 : 1, up = V(.45, 2.25, side ? 1.95 : 1.25), dnn = V(-.12, .95, side ? 1.35 : 1.9), rest = V(.5, 1.2, side ? 2.0 : 1.2), hnd = d > 0 ? up.clone().lerp(dnn, d) : rest.clone().lerp(up, ease(a));
+        const hands = [V(.55, 1.15, 2.0), V(.55, 1.15, 1.2)]; // index 0 is its right (-s): s = (0,0,1) at this yaw, so 0 -> -z
+        hands[0] = V(.55, 1.15, 1.2); hands[1] = V(.55, 1.15, 2.0); hands[side] = hnd; const cl = [null, null]; cl[side] = V(-1, d > .5 ? -.8 : .3, 0);
+        poseEntity(ents[0], EP, -Math.PI / 2, t, { bend: t > fall + .5 ? .7 : .45, look: t > fall ? V(-1.1, .2, 1.6) : hd, hands, claw: cl, tilt: t > fall + .4 ? .35 : 0 }); }
+      poseEntity(ents[1], V(-1.3, 0, -.6), .5, t, { bend: .2, look: hd, tilt: .2 }); poseEntity(ents[2], V(1.0, 0, -1.2), -.3, t, { bend: .2, look: hd, tilt: -.2 }); }
+    key.intensity = 8; key.position.set(-.6, 2.4, 3.9); key.target.position.set(.1, 1.2, 1.6); 
+    if (shot === 'touch') { const u = prog('07'); p = V(lerp(-.35, -.15, u), lerp(1.6, 1.45, u), lerp(4.35, 3.9, u)); look = V(.0, lerp(1.55, 1.5, u), 1.6); fov = 60; }
+    else if (shot === 'slash') { p = V(-.25, 1.2, 4.35); look = V(-.12, 1.4, 1.6); fov = 62; const li = Math.max(...hits.map(h => t >= h ? 1 - (t - h) / .25 : 0)); shake = .05 * clamp(li); burn = .1 + .25 * clamp(li); redL.intensity = 4; redL.position.set(1.6, 2.4, .4); }
+    else { camLed.visible = false; camBox.visible = false; p = V(-1.9, 2.9, 4.3); look = V(-1.0, .7, 1.6); fov = 54; key.intensity = 3; }
+  } else if (shot === 'off') {
+    // ---------- he pulls the glasses off, and the room behind him empties
+    const hp = sit(.95, .6), g = clamp((t - tookT + .1) / Math.max(.35, offT - tookT + .1)), k = ease(g), gone = g > .55; meGl.visible = false; looseGl.visible = true; looseGl.scale.setScalar(1);
+    const eye = meGl.getWorldPosition(V(0, 0, 0)); looseGl.position.copy(eye).lerp(V(-.05, 1.0, -.02), k); looseGl.rotation.set(-.3 * k, 0, .15 * k); if (k === 0) looseGl.quaternion.copy(meGl.getWorldQuaternion(new THREE.Quaternion()));
+    const reach = ease(clamp((t - L('10').start) / .3)); armTo(me, 'r', V(-.32, 1.0, -.1).lerp(looseGl.position.clone().add(V(-.1, -.03, .01)), reach)); armTo(me, 'l', V(.32, 1.0, -.1).lerp(looseGl.position.clone().add(V(.1, -.03, .01)), reach));
+    if (!gone) { poseEntity(ents[0], V(.65, 0, -1.5), -.3, t, { bend: .6, look: hp, tilt: .25 }); poseEntity(ents[1], V(-.75, 0, -1.6), .3, t, { bend: .5, look: hp, tilt: -.25 }); poseEntity(ents[2], V(0, 0, -2.1), 0, t, { bend: .1, look: hp }); }
+    key.intensity = 8; key.position.set(-.5, 2.0, 1.6); key.target.position.set(0, 1.3, -.6); const u = prog('10'); p = V(.05, 1.5, lerp(1.15, .98, u)); look = V(0, 1.45, -.6); fov = 56;
+  }
+  // ---------------- camera
+  p.add(V(Math.sin(t * 53) * shake, Math.sin(t * 47 + 1) * shake, 0)); cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(p); cam.lookAt(look); cam.updateMatrixWorld(true);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.updateMatrixWorld(true); }
+  const right = V(1, 0, 0).applyQuaternion(cam.quaternion); for (const e of ents) if (e.g.visible) { const w = .012 + .008 * e.head.position.distanceTo(cam.position); const bk = V(0, 0, -.16).applyQuaternion(cam.quaternion); e.red.position.copy(right).multiplyScalar(-w * 1.7).add(bk); e.cyan.position.copy(right).multiplyScalar(w * 1.7).add(bk); }
+  retro.u.burn.value = burn; hx.clearRect(0, 0, 1080, 1920);
+  const lensShot = shot === 'pov' || (shot === 'face' && endL);
+  if (lensShot) { if (lensIn) { retro.render(scene, cam, t); bx.drawImage(gCanvas, 0, 0); } ents.forEach(e => e.g.visible = false); retro.render(scene, cam, t); if (lensIn) lensOverlay(buf, ...lensIn); }
+  else retro.render(scene, cam, t);
+  // ---------------- HUD
+  let hud = '', over = ''; const RED = '#ff6070', YEL = '#ffd060';
+  if (shot === 'table') hud = title('SCP-178', 'EUCLID') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060') + T('"3-D SPECS"', 80, 450, 48, 1, 300, 8, 'start', YEL);
+  else if (shot === 'pov') hud = t < onT ? T('GLASSES: OFF', 80, 330, 40, .95, 300, 8) + T('IN THE ROOM: 1', 80, 400, 44, 1, 300, 8, 'start', '#80ff9a') : T('GLASSES: ON', 80, 330, 40, .95, 300, 8) + (t > onT + .3 ? T('IN THE ROOM: 6', 80, 400, 52, blink(t), 300, 8, 'start', RED) : '');
+  else if (shot === 'huge') hud = T('LARGE. TWO LEGS.', 80, 330, 40, 1, 300, 8, 'start', YEL) + (t > silentT - .3 ? T('SOUND: NONE', 80, 400, 48, 1, 300, 8, 'start', RED) : '');
+  else if (shot === 'shoulder') hud = T('THREAT: NONE', 80, 330, 40, 1, 300, 8, 'start', '#80ff9a') + (t > curT - .1 ? T('IT IS JUST CURIOUS', 80, 400, 42, 1, 300, 6, 'start', YEL) : '');
+  else if (shot === 'touch') hud = T('EARLIER TEST', 80, 210, 32, .85, 300, 6) + T('D-6021', 80, 260, 32, .85, 300, 6, 'start', '#f0a060') + (t > touchT - .1 ? T('CONTACT', 80, 350, 60, blink(t, 6), 400, 8, 'start', RED) : '');
+  else if (shot === 'slash') hud = T('3 PARALLEL CUTS', 80, 330, 46, 1, 300, 6, 'start', RED) + (t > overT ? T('IT DOES NOT STOP', 80, 410, 50, blink(t), 300, 6, 'start', RED) : '');
+  else if (shot === 'cctv') hud = T('CAM 02 · CHAMBER 14', 80, 330, 30, .9, 300, 6, 'start', '#c8ffd0') + T('● REC', 80, 380, 30, blink(t, 2), 400, 6, 'start', '#ff4040') + (t > nothT - .1 ? T('ENTITIES: 0', 80, 460, 54, 1, 300, 8, 'start', YEL) : '') + (t > cutsT - .1 ? T('CUTS: 12', 80, 530, 54, blink(t), 300, 8, 'start', RED) : '');
+  else if (shot === 'off') hud = T('IN THE ROOM: ' + (t > offT - .05 ? '1' : '4'), 80, 210, 48, 1, 300, 8, 'start', t > offT - .05 ? '#80ff9a' : RED);
+  else if (endL && t < tEnd + .3) hud = T('GLASSES: OFF', 80, 330, 40, .95, 300, 8) + (t > standT - .3 ? T('STILL HERE', 80, 410, 58, blink(t), 400, 8, 'start', RED) : '');
+  if (shot === 'cctv') over += `<rect width="${W}" height="${H}" fill="#20ff60" opacity=".07"/><rect x="40" y="40" width="${W - 80}" height="${H - 80}" fill="none" stroke="#c8ffd0" stroke-width="3" opacity=".5"/>`;
+  if (shot === 'slash') [clawsT, clawsT + .55, overT + .15].forEach((h, i) => { const a = t - h; if (a < 0 || a > .3) return; const o = 1 - a / .3, g = clamp(a / .07); over += `<g opacity="${o}" transform="translate(500,900) ${i === 1 ? 'scale(-1,1)' : ''} rotate(${i === 2 ? 12 : 0})">` + [-1, 0, 1].map(k => { const x = k * 120, y0 = -480, y1 = y0 + 960 * g; return `<path d="M${x + 260},${y0} Q${x + 40},${(y0 + y1) / 2} ${x - 220 * g},${y1} Q${x - 20},${(y0 + y1) / 2 - 30} ${x + 260},${y0} Z" fill="#fff4ec" stroke="#ff2a1a" stroke-width="7"/>`; }).join('') + '</g>'; });
+  if (open1 && t >= L('01').start - .05 && t < L('01').start + .15) over += `<rect width="${W}" height="${H}" fill="#ff3020" opacity=".18"/>`;
+  if (t >= tEnd + .3) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hx.clearRect(0, 0, 1080, 1920); hud = ''; }
+  document.getElementById('c').innerHTML = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".45"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+};
+</script></body></html>

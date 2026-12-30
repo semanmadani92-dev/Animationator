@@ -1,0 +1,122 @@
+[
+ {
+  "id": "01_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Don't let it touch water."
+ },
+ {
+  "id": "01_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Don't let it touch water."
+ },
+ {
+  "id": "02_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-009. Looks like water. Bright red."
+ },
+ {
+  "id": "02_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-009. Looks like water. Bright red."
+ },
+ {
+  "id": "03_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "But it's backwards. Warm it up... it freezes."
+ },
+ {
+  "id": "03_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "But it's backwards. Warm it up... it freezes."
+ },
+ {
+  "id": "04_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Cool it down, it melts. So the tank stays below zero."
+ },
+ {
+  "id": "04_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Cool it down, it melts. So the tank stays below zero."
+ },
+ {
+  "id": "05_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "And any water it touches... becomes more of it."
+ },
+ {
+  "id": "05_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "And any water it touches... becomes more of it."
+ },
+ {
+  "id": "06_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Tea. Seawater. Blood."
+ },
+ {
+  "id": "06_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Tea. Seawater. Blood."
+ },
+ {
+  "id": "07_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My job was checking the coolers. Cooler three was down."
+ },
+ {
+  "id": "07_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My job was checking the coolers. Cooler three was down."
+ },
+ {
+  "id": "08_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "One red drop. On my wrist. It felt warm."
+ },
+ {
+  "id": "08_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "One red drop. On my wrist. It felt warm."
+ },
+ {
+  "id": "09_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Now my fingers are frosting over. Red."
+ },
+ {
+  "id": "09_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Now my fingers are frosting over. Red."
+ },
+ {
+  "id": "10_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Don't let it touch water. You're mostly water."
+ },
+ {
+  "id": "10_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Don't let it touch water. You're mostly water."
+ }
+]

@@ -1,0 +1,122 @@
+[
+ {
+  "id": "01_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Don't install the MalO app."
+ },
+ {
+  "id": "01_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Don't install the MalO app."
+ },
+ {
+  "id": "02_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-1471. Free. No icon. No developer."
+ },
+ {
+  "id": "02_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-1471. Free. No icon. No developer."
+ },
+ {
+  "id": "03_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Every few hours, it texts you a photo."
+ },
+ {
+  "id": "03_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Every few hours, it texts you a photo."
+ },
+ {
+  "id": "04_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "And in every photo... something with a dog's skull. Standing behind you."
+ },
+ {
+  "id": "04_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "And in every photo... something with a dog's skull. Standing behind you."
+ },
+ {
+  "id": "05_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "First, places you go. Then, places you just left."
+ },
+ {
+  "id": "05_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "First, places you go. Then, places you just left."
+ },
+ {
+  "id": "06_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Then it's just you. Right now."
+ },
+ {
+  "id": "06_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Then it's just you. Right now."
+ },
+ {
+  "id": "07_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "They put it on my phone, to see what happens after ninety hours."
+ },
+ {
+  "id": "07_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "They put it on my phone, to see what happens after ninety hours."
+ },
+ {
+  "id": "08_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Hour ninety one. It's in the mirror. It's in the corner of my eye."
+ },
+ {
+  "id": "08_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Hour ninety one. It's in the mirror. It's in the corner of my eye."
+ },
+ {
+  "id": "09_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "It's never hurt anyone. It just... keeps me company."
+ },
+ {
+  "id": "09_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "It's never hurt anyone. It just... keeps me company."
+ },
+ {
+  "id": "10_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My phone just buzzed."
+ },
+ {
+  "id": "10_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My phone just buzzed."
+ }
+]

@@ -1,0 +1,134 @@
+[
+ {
+  "id": "01_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Never open the stone box."
+ },
+ {
+  "id": "01_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Never open the stone box."
+ },
+ {
+  "id": "02_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-076. A stone cube, ten thousand years old."
+ },
+ {
+  "id": "02_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "SCP-076. A stone cube, ten thousand years old."
+ },
+ {
+  "id": "03_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Twenty locks, no keys. And a coffin, chained inside."
+ },
+ {
+  "id": "03_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Twenty locks, no keys. And a coffin, chained inside."
+ },
+ {
+  "id": "04_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "In the coffin sleeps Able."
+ },
+ {
+  "id": "04_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "In the coffin sleeps Able."
+ },
+ {
+  "id": "05_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "When he wakes, he kills everyone. With blades from nowhere."
+ },
+ {
+  "id": "05_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "When he wakes, he kills everyone. With blades from nowhere."
+ },
+ {
+  "id": "06_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Shoot him, and he dies... then wakes up in the box again."
+ },
+ {
+  "id": "06_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Shoot him, and he dies... then wakes up in the box again."
+ },
+ {
+  "id": "07_w1",
+  "ref_wav": "../scp173/refs/nervous_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My job was to scrub the blood off the stone."
+ },
+ {
+  "id": "07_w2",
+  "ref_wav": "../scp173/refs/nervous_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "My job was to scrub the blood off the stone."
+ },
+ {
+  "id": "08_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Tonight the chains were broken. And the door was open."
+ },
+ {
+  "id": "08_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "Tonight the chains were broken. And the door was open."
+ },
+ {
+  "id": "08m_w1",
+  "ref_wav": "able_ref.wav",
+  "ref_text": "I have walked this earth longer than your gods. I have killed more men than you have met. Stand up, and face me.",
+  "text": "Are you a warrior?"
+ },
+ {
+  "id": "08m_w2",
+  "ref_wav": "able_ref.wav",
+  "ref_text": "I have walked this earth longer than your gods. I have killed more men than you have met. Stand up, and face me.",
+  "text": "Are you a warrior?"
+ },
+ {
+  "id": "09_w1",
+  "ref_wav": "../scp173/refs/terrified_1.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "I said no."
+ },
+ {
+  "id": "09_w2",
+  "ref_wav": "../scp173/refs/terrified_2.wav",
+  "ref_text": "I can hear it moving in the dark. Every time the lights go out... it gets closer. Please. I can't keep my eyes open much longer.",
+  "text": "I said no."
+ },
+ {
+  "id": "09m_w1",
+  "ref_wav": "able_ref.wav",
+  "ref_text": "I have walked this earth longer than your gods. I have killed more men than you have met. Stand up, and face me.",
+  "text": "Then run."
+ },
+ {
+  "id": "09m_w2",
+  "ref_wav": "able_ref.wav",
+  "ref_text": "I have walked this earth longer than your gods. I have killed more men than you have met. Stand up, and face me.",
+  "text": "Then run."
+ }
+]

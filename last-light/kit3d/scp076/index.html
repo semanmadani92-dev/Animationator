@@ -1,0 +1,250 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-076 "Able", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Hook format: the first and last shots are the same (Able in the cube's doorway, blades up, seen through D-4172's eyes), so it loops.
+// Lines 08m and 09m are Able talking: pale italic captions.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020304); scene.fog = new THREE.FogExp2(0x030406, .06);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .03, 80);
+let seed = 76; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k, k * 1.0, k * 1.03], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x4c5056) => put(parent, box(w, h, .14, c), x, y, z, ry);
+
+// black speckled stone, deeply carved with symbols nobody can read
+const stoneTex = canvasTex(256, 256, (x, w, h) => {
+  x.fillStyle = '#3c3c40'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { const g = 50 + R() * 80 | 0; x.fillStyle = `rgb(${g},${g},${g + 4})`; x.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); }
+  x.strokeStyle = '#0a0a0c'; x.lineWidth = 3; x.lineCap = 'round';
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {                       // a grid of glyphs: lines, hooks, circles
+    const cx = 22 + c * 42, cy = 22 + r * 42; x.beginPath();
+    for (let k = 0; k < 3; k++) { const a = R() * 6.3, l = 8 + R() * 10; if (R() < .3) { x.moveTo(cx + 7, cy); x.arc(cx, cy, 7, 0, 6.3); } else { x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l); } }
+    x.stroke(); }
+  x.strokeStyle = 'rgba(120,120,128,.25)'; x.lineWidth = 1; x.stroke();
+});
+stoneTex.wrapS = stoneTex.wrapT = THREE.RepeatWrapping; stoneTex.magFilter = THREE.NearestFilter;
+const STONE = new THREE.MeshLambertMaterial({ map: stoneTex, flatShading: true });
+const slab = (w, h, d) => { const g = new THREE.BoxGeometry(w, h, d); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(w, d) / .6, uv.getY(i) * h / .6); return new THREE.Mesh(g, STONE); };
+
+// =========== A: the containment zone (origin). The cube: 3 m, centre (0, 1.5, -2.5), front face z = -1 with the door ===========
+const A = new THREE.Group(); scene.add(A);
+put(A, tiles(10, 10, .3), 0, 0, -1); put(A, box(10, .1, 10, 0x15171a), 0, 4.4, -1);
+wall(A, 10, 4.4, 0, 2.2, -6); wall(A, 10, 4.4, -5, 2.2, -1, Math.PI / 2); wall(A, 10, 4.4, 5, 2.2, -1, Math.PI / 2); wall(A, 10, 4.4, 0, 2.2, 4);
+put(A, sign(['SCP-076-1', 'PRIMARY CONTAINMENT'], 1.6, .45, '#d8c23a', '#151515', 'bold 40px Inter, Arial'), -2.6, 2.6, -5.92);
+put(A, sign(['FLOOD VALVE', 'SEAWATER'], .8, .4, '#2050a0', '#fff', 'bold 44px Inter, Arial'), 3.2, 1.8, -5.92);
+const CUBE = new THREE.Group(); CUBE.position.set(0, 0, -2.5); A.add(CUBE);
+put(CUBE, slab(3, .2, 3), 0, .1, 0); put(CUBE, slab(3, .2, 3), 0, 2.9, 0);                      // floor and roof
+put(CUBE, slab(.2, 2.6, 3), -1.4, 1.5, 0); put(CUBE, slab(.2, 2.6, 3), 1.4, 1.5, 0); put(CUBE, slab(2.6, 2.6, .2), 0, 1.5, -1.4);
+const FRONT = [put(CUBE, slab(.8, 2.6, .2), -.9, 1.5, 1.4), put(CUBE, slab(.8, 2.6, .2), .9, 1.5, 1.4), put(CUBE, slab(1.0, .4, .2), 0, 2.6, 1.4)];   // front, around the door (1.0 x 2.2)
+const hinge = new THREE.Group(); hinge.position.set(-.5, 0, -1.0 + .1); A.add(hinge);
+const door = put(hinge, slab(1.0, 2.2, .16), .5, 1.3, 0);
+const lockM = new THREE.MeshPhongMaterial({ color: 0x6a5a40, specular: 0x554433, shininess: 40, flatShading: true });
+const bigLock = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .06, 14), lockM); bigLock.rotation.x = Math.PI / 2; bigLock.position.set(.5, 1.25, .1); hinge.add(bigLock);
+const keyhole = new THREE.Mesh(new THREE.BoxGeometry(.03, .09, .02), new THREE.MeshBasicMaterial({ color: 0x000000 })); keyhole.position.set(.5, 1.25, .135); hinge.add(keyhole);
+const locks = []; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .05, 8), lockM); l.rotation.x = Math.PI / 2; l.position.set(.5 + Math.cos(a) * .36, 1.25 + Math.sin(a) * .36, .1); hinge.add(l); locks.push(l); }
+// inside: the stone coffin standing upright, chained to the inner corners
+const coffin = new THREE.Group(); coffin.position.set(0, .2, 0); CUBE.add(coffin);
+put(coffin, box(.8, 2.13, .5, 0x2c2a28), 0, 1.065, -.05);
+const lidC = put(coffin, box(.84, 2.13, .1, 0x34322e), 0, 1.065, .25);
+for (const [y, w] of [[1.75, .5], [1.2, .62], [.6, .42]]) { const b = box(w, .05, .02, 0x2a2824); b.position.set(0, y - 1.065, .06); lidC.add(b); }   // carved bands
+const chainM = new THREE.MeshPhongMaterial({ color: 0x70707a, specular: 0x888888, shininess: 60, flatShading: true });
+function chain(a, b, sag = .15) { const g = new THREE.Group(), n = Math.max(4, Math.round(a.distanceTo(b) / .12)); for (let i = 0; i < n; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(.05, .018, 4, 8), chainM); g.add(l); } g.userData = { n }; CUBE.add(g); return g; }
+function placeChain(c, a, b, sag) { const n = c.userData.n; c.children.forEach((l, i) => { const k = i / (n - 1), p = a.clone().lerp(b, k); p.y -= sag * 4 * k * (1 - k); l.position.copy(p);
+  const q = a.clone().lerp(b, Math.min(1, k + .02)); q.y -= sag * 4 * (k + .02) * (1 - k - .02); l.lookAt(q.add(CUBE.position).add(A.position)); l.rotateY(i % 2 ? Math.PI / 2 : 0); }); }
+const CORN = [V(-1.25, 2.75, -1.25), V(1.25, 2.75, -1.25), V(-1.25, .25, -1.25), V(1.25, .25, -1.25), V(-1.25, 2.75, 1.25), V(1.25, 2.75, 1.25)];
+const COFP = [V(-.4, 2.0, .05), V(.4, 2.0, .05), V(-.4, .6, .05), V(.4, .6, .05), V(-.4, 1.9, .3), V(.4, 1.9, .3)];
+const chains = CORN.map((c, i) => chain(c, COFP[i]));
+const frost = []; for (let i = 0; i < 26; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.05, 5, 4), new THREE.MeshBasicMaterial({ color: 0x9ab8d8, transparent: true, opacity: .25, depthWrite: false })); A.add(s); frost.push(s); }
+const cold = new THREE.PointLight(0x6a9aff, 3, 5, 1.0); cold.position.set(.6, 2.2, -1.6); A.add(cold);
+const blood = []; for (let i = 0; i < 9; i++) { const p = new THREE.Mesh(new THREE.CircleGeometry(.08 + R() * .16, 9), new THREE.MeshLambertMaterial({ color: 0x4a0606 })); p.rotation.x = -Math.PI / 2; p.position.set((R() - .5) * 1.6, .004 + i * .0005, -.6 + R() * .9); p.scale.set(1, .6 + R() * .8, 1); A.add(p); blood.push(p); }
+const smear = []; for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.06 + R() * .1, .4 + R() * .5), new THREE.MeshLambertMaterial({ color: 0x3a0505 })); p.position.set(-.3 + i * .22, .9 + R() * .5, -.995); A.add(p); smear.push(p); }  // on the stone, by the door
+const bpool = new THREE.Mesh(new THREE.CircleGeometry(.32, 11), new THREE.MeshLambertMaterial({ color: 0x5a0707 })); bpool.rotation.x = -Math.PI / 2; bpool.scale.set(1, .7, 1); scene.add(bpool);
+const brush = new THREE.Group(); { const b = box(.18, .05, .08, 0x8a6a40); brush.add(b); const br = box(.17, .03, .07, 0xd8d0b0); br.position.y = -.035; brush.add(br); } scene.add(shadowy(brush));
+const pail = put(A, new THREE.Mesh(new THREE.CylinderGeometry(.16, .13, .28, 10), lam(0x5a6a78)), 1.25, .14, -.2);
+const tubes = []; for (const x of [-2.5, 0, 2.5]) { const l = new THREE.PointLight(0xe0ecff, 0, 10, 1.2); l.position.set(x, 4.1, .5); A.add(l); const f = put(A, box(1.2, .05, .18, 0xeef4ff), x, 4.33, .5); tubes.push([l, f]); }
+const spot = new THREE.SpotLight(0xd8e4ff, 60, 12, .6, .5, 1.0); spot.position.set(0, 4.2, 1.6); A.add(spot); spot.target.position.set(0, 1.4, -1); A.add(spot.target);
+const alarm = new THREE.PointLight(0xff2010, 0, 12, 1.2); alarm.position.set(3.8, 3.4, 0); A.add(alarm); const alarmBox = put(A, box(.22, .14, .14, 0x401010), 4.88, 3.4, 0, Math.PI / 2);
+const front = new THREE.SpotLight(0xc8d4ff, 40, 12, .55, .6, 1.0); front.position.set(2.2, 2.6, 3.2); front.target.position.set(0, 1.4, -2.5); A.add(front); A.add(front.target);
+const face = new THREE.SpotLight(0xffe8d8, 0, 4, .45, .6, 1.2); scene.add(face); scene.add(face.target);
+const hemi = new THREE.HemisphereLight(0x8a9cb8, 0x18161a, .7); scene.add(hemi);
+
+// =========== B: the killing corridor (x + 30): Able runs toward +z, the security station at the far end ===========
+const B = new THREE.Group(); B.position.x = 30; scene.add(B);
+put(B, tiles(3, 22, .28), 0, 0, -4); put(B, box(3, .1, 22, 0x141516), 0, 3.0, -4); wall(B, 22, 3, -1.5, 1.5, -4, Math.PI / 2, 0x3a3e44); wall(B, 22, 3, 1.5, 1.5, -4, Math.PI / 2, 0x3a3e44);
+for (let z = -14; z < 6; z += 2) { put(B, box(.02, .05, 1.6, 0xd8c23a), -1.42, .5, z); put(B, box(.02, .05, 1.6, 0xd8c23a), 1.42, .5, z); }  // the shock rails
+const bl = []; for (const z of [-12, -6, 0, 5]) { const l = new THREE.PointLight(0xd8e0f0, 16, 9, 1.0); l.position.set(0, 2.7, z); B.add(l); put(B, box(.5, .05, .2, 0xe0e8f0), 0, 2.95, z); bl.push(l); }
+put(B, box(3, 1.1, .3, 0x30343a), 0, .55, 4.2);                                            // the station desk
+const plexi = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, .02), new THREE.MeshPhongMaterial({ color: 0xa8c8d8, transparent: true, opacity: .15, shininess: 150, depthWrite: false })); plexi.position.set(0, 1.6, 4.1); B.add(plexi);
+put(B, sign(['KILLING CORRIDOR', '150 M · 20,000 V'], 1.4, .4, '#c83020', '#fff', 'bold 38px Inter, Arial'), -1.42, 2.3, -2, Math.PI / 2);
+const flashes = []; for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(.06, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe080 })); scene.add(f); const l = new THREE.PointLight(0xffc060, 0, 5, 1.2); scene.add(l); flashes.push([f, l]); }
+const spark = []; for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.025, 4, 3), new THREE.MeshBasicMaterial({ color: 0x8a0a0a })); scene.add(s); spark.push(s); }
+
+// =========== people ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }); scene.add(shadowy(me.root));
+const able = makeHuman(lib, { suit: 0x2a221c, skin: 0x9a7856, boots: 0x18120e, number: '' }); able.root.scale.setScalar(1.08); scene.add(shadowy(able.root));
+{ const h = able, hc = h.head.getCenter(V(0, 0, 0)), hs = h.head.getSize(V(0, 0, 0));      // long black hair
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.5, 9, 6, 0, Math.PI * 2, 0, Math.PI * .45), lam(0x0c0a09)); hair.scale.set(hs.x * 1.18, hs.y * 1.06, hs.z * 1.18); hair.position.set(hc.x, hc.y + hs.y * .05, hc.z - hs.z * .08); h.root.add(hair); h.bone('Head').attach(hair);
+  const back = box(hs.x * .95, hs.y * 1.1, .05, 0x0c0a09); back.position.set(hc.x, hc.y - hs.y * .35, hc.z - hs.z * .55); h.root.add(back); h.bone('Head').attach(back);
+}
+able.headRest = able.bone('Head').quaternion.clone();
+const guards = [0, 1, 2].map(i => { const g = makeHuman(lib, { suit: 0x1c2330, skin: [0xd2a88c, 0x8a6448, 0xc09070][i], boots: 0x111111, number: 'SECURITY', cap: 0x15181e }); scene.add(shadowy(g.root));
+  const gun = box(.04, .1, .2, 0x101010); scene.add(gun); g.gun = gun; return g; });
+const bladeM = new THREE.MeshPhongMaterial({ color: 0xd8e0e8, emissive: 0x687080, specular: 0xffffff, shininess: 140, flatShading: true });
+const blades = ['r', 'l'].map(s => { const g = new THREE.Mesh(new THREE.ConeGeometry(.045, 1, 4), bladeM); g.geometry.translate(0, .5, 0); g.scale.set(1, .001, .35); scene.add(g); g.userData.s = s; return g; });
+function placeBlades(grow) {
+  for (const b of blades) { const s = b.userData.s, h = able.bone('hand_' + s).getWorldPosition(V(0, 0, 0)), e = able.bone('lowerarm_' + s).getWorldPosition(V(0, 0, 0));
+    const d = h.clone().sub(e).normalize(); b.visible = able.root.visible && grow > .01; b.position.copy(h).add(d.clone().multiplyScalar(.04)); b.quaternion.setFromUnitVectors(V(0, 1, 0), d); b.scale.set(1, Math.max(.001, .8 * grow), .35); }
+}
+const LOOP = { me: V(.12, 0, .95), meRot: Math.PI, able: V(0, 0, -.55), ableRot: 0 }; window.LOOP = LOOP;
+
+function captionM(t) {
+  for (const id in TL.lines) {
+    const ws = ln(id).words, chunks = []; let cur = [];
+    ws.forEach((w, i) => { cur.push(w); if (cur.length === 3 || /[.!?,:]$/.test(w[0]) || i === ws.length - 1) { chunks.push(cur); cur = []; } });
+    for (let i = 0; i < chunks.length; i++) {
+      const a = chunks[i][0][1], b = i + 1 < chunks.length ? chunks[i + 1][0][1] : chunks[i][chunks[i].length - 1][2] + .35;
+      if (a <= t && t < b) {
+        const txt = chunks[i].map(w => w[0]).join(' ');
+        if (!id.endsWith('m')) return `<text x="540" y="1700" text-anchor="middle" font-family="Inter" font-weight="400" font-size="64" fill="#000" opacity=".6" filter="url(#soft)">${txt}</text>
+          <text x="540" y="1700" text-anchor="middle" font-family="Inter" font-weight="400" font-size="64" fill="#fff" letter-spacing="1">${txt}</text>`;
+        return `<text x="540" y="1700" text-anchor="middle" font-family="Inter" font-style="italic" font-weight="600" font-size="70" fill="#000" opacity=".7" filter="url(#soft)">"${txt}"</text>
+          <text x="540" y="1700" text-anchor="middle" font-family="Inter" font-style="italic" font-weight="600" font-size="70" fill="#e8d8c0" letter-spacing="2">"${txt}"</text>`;
+      }
+    }
+  }
+  return '';
+}
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('09m').end, thouT = W_('02', /thousand/i), keysT = W_('03', /keys/i), coffT = W_('03', /coffin/i), ableT = W_('04', /able/i),
+        killT = W_('05', /kills/i), bladeT = W_('05', /blades/i), diesT = W_('06', /dies/i), boxT = W_('06', /box/i),
+        bloodT = W_('07', /blood/i), brokeT = W_('08', /broken/i), doorT = W_('08', /door/i), noT = W_('09', /no/i);
+  const loopStart = L('09m').start - .3;
+  const open1 = t < L('02').start, endL = t >= loopStart, loopShot = open1 || endL;
+  const inB = !loopShot && S(L('05').start, diesT + .45);
+  const after = loopShot || t >= L('08').start;                  // breach: chains broken, door open, room lights out
+  const talk = id => { const l = L(id); return S(l.start, l.end) ? 1 : 0; };
+  // ---- the cube: door, chains, coffin lid
+  const cut = !loopShot && (S(coffT - .1, L('05').start) || S(diesT + .45, L('07').start) || S(L('08').start, doorT - .1));
+  hinge.rotation.y = after ? -1.75 : 0;
+  locks.forEach((l, i) => { l.rotation.y = S(keysT - .2, keysT + .6) ? Math.sin(t * 30 + i) * .05 : 0; });
+  lidC.position.set(after ? .55 : 0, after ? .06 : 1.065, after ? .9 : .25); lidC.rotation.set(after ? -Math.PI / 2 : 0, 0, after ? .3 : 0);
+  const rattle = S(ableT - .1, ableT + .8) ? .04 * Math.sin(t * 40) : S(boxT, L('07').start) ? .025 * Math.sin(t * 31) : 0;
+  coffin.rotation.z = rattle * .3;
+  chains.forEach((c, i) => { if (!after) placeChain(c, CORN[i], COFP[i].clone().add(V(rattle, 0, 0)), .12 + Math.abs(rattle));
+    else { const a = CORN[i], b = V(CORN[i].x * .7 + (i % 2 ? .3 : -.3), .25, CORN[i].z * .5 + .3); placeChain(c, a, b, .05); } });   // snapped: hanging to the floor
+  frost.forEach((s, i) => { const ph = (t * .2 + i / 26) % 1; s.visible = !inB; const out = after ? 1.4 : 0;
+    s.position.set(-.5 + (i % 7) / 6 + .15 * Math.sin(t + i), .15 + ph * (after ? .5 : 2.4), after ? -1 + ph * out : -2.5 + Math.sin(i * 1.7) * .9); s.scale.setScalar(.6 + ph * (after ? 3 : 1.2)); s.material.opacity = (after ? .22 : .12) * (1 - ph); });
+  blood.forEach((p, i) => p.visible = t >= L('07').start || loopShot); smear.forEach(p => p.visible = (t >= L('07').start || loopShot) && !cut);
+  // ---- Able
+  let aVis = false, aPos = LOOP.able.clone(), aRot = LOOP.ableRot, aSegs = [{ clip: 'Sword_Idle', t0: -9 }], grow = 1, aB = false;
+  if (loopShot) { aVis = true; aSegs = [{ clip: 'Sword_Idle', t0: -9 }]; if (endL && !open1) { const k = clamp((t - loopStart) / .8); aPos = V(0, 0, lerp(-.95, -.55, ease(k))); grow = 1; } }
+  else if (inB) { aVis = true; aB = true;
+    if (t < bladeT - .1) { const k = clamp((t - L('05').start + .4) / (bladeT - L('05').start + .3)); aPos = V(.1, 0, lerp(-13, .3, k)); aRot = 0; aSegs = [{ clip: 'Sprint_Loop', t0: -9 }]; grow = 0; }
+    else if (t < L('06').start) { aPos = V(.1, 0, .3); aRot = .15; aSegs = [{ clip: 'Sword_Idle', t0: -9 }, { clip: 'Sword_Attack', t0: bladeT + .45, speed: 1.1 }, { clip: 'Sword_Idle', t0: bladeT + 1.45 }]; grow = ease(clamp((t - bladeT + .05) / .45)); }
+    else { aPos = V(.1, 0, .3); aRot = 0; grow = 1 - ease(clamp((t - diesT) / .35)); aSegs = [{ clip: 'Sword_Idle', t0: -9 }, { clip: 'Hit_Chest', t0: L('06').start + .25 }, { clip: 'Hit_Chest', t0: L('06').start + .85 }, { clip: 'Death01', t0: diesT - .25, hold: true }]; } }
+  else if (S(L('08m').start - .9, loopStart)) { aVis = true; const k = clamp((t - L('08m').start + .9) / 1.1); aPos = V(0, 0, lerp(-2.2, -.95, ease(k))); aSegs = k < 1 ? [{ clip: 'Walk_Loop', t0: -9, speed: .7 }] : [{ clip: 'Walk_Loop', t0: -9, speed: .7 }, { clip: 'Sword_Idle', t0: L('08m').start + .25 }];
+    grow = ease(clamp((t - L('09m').start + .9) / .6)); }
+  if (aB) { B.add(able.root); } else A.add(able.root);
+  able.bone('Head').quaternion.copy(able.headRest);
+  able.root.visible = aVis; able.root.position.copy(aPos); able.root.rotation.y = aRot; pose(able, aSegs, t);
+  if (aVis && !aB) able.bone('Head').rotation.x += -.12;                                 // looks down at him
+  able.root.updateMatrixWorld(true); placeBlades(grow);
+  // ---- guards (corridor)
+  const GP = [V(-.35, 0, 1.55), V(-.7, 0, 3.6), V(.7, 0, 3.6)];
+  guards.forEach((g, i) => { g.root.visible = inB; B.add(g.root); g.root.position.copy(GP[i]); g.root.rotation.y = Math.PI;
+    let segs = [{ clip: 'Pistol_Aim_Neutral', t0: -9 }];
+    if (i === 0 && t >= bladeT + .75) segs = [{ clip: 'Pistol_Aim_Neutral', t0: -9 }, { clip: 'Hit_Chest', t0: bladeT + .75, hold: true }, { clip: 'Death01', t0: bladeT + 1.0, hold: true }];
+    else if (i > 0 && S(L('06').start - .1, diesT + .2)) segs = [{ clip: 'Pistol_Shoot', t0: L('06').start - .1 + i * .13, loop: true }];
+    pose(g, segs, t); g.root.updateMatrixWorld(true);
+    const hr = g.bone('hand_r').getWorldPosition(V(0, 0, 0)); g.gun.visible = inB && !(i === 0 && t > bladeT + 1.2); g.gun.position.copy(hr).add(V(0, .03, -.08)); g.gun.rotation.set(0, Math.PI, 0); });
+  const firing = S(L('06').start, diesT + .1);
+  flashes.forEach(([f, l], i) => { const on = firing && i > 0 && Math.sin(t * 38 + i * 2) > .55; f.visible = on && inB; l.intensity = on && inB ? 6 : 0; const gp = guards[i].gun.position; f.position.copy(gp).add(V(0, .02, -.16)); l.position.copy(f.position); });
+  spark.forEach((s, i) => { const k = ((t - L('06').start) * 3 + i / 6) % 1; s.visible = firing && inB && t > L('06').start + .2; const c = able.bone('spine_03').getWorldPosition(V(0, 0, 0)); s.position.copy(c).add(V(Math.sin(i * 2.1) * .2 * k, .1 - k * .5, .1 + .3 * k)); });
+  // ---- D-4172
+  let mePos = LOOP.me.clone(), meRot = LOOP.meRot, meSegs = [{ clip: 'Idle_Loop', t0: -9 }], fear = .2, tears = 0, flinch = 0, scrub = false;
+  if (loopShot) { fear = 1; tears = .7; flinch = .08 * Math.sin(t * 19) + (endL ? .12 * clamp((t - loopStart) / .6) : 0); }
+  else if (t < L('07').start) mePos = V(0, 0, 30);
+  else if (t < L('08').start) { mePos = V(.35, 0, -.45); meRot = Math.PI; meSegs = [{ clip: 'Fixing_Kneeling', t0: -9 }]; fear = .25; scrub = true; }
+  else { meSegs = [{ clip: 'Idle_Loop', t0: -9 }]; fear = t < L('08m').start ? .7 : .95; tears = t < L('09').start ? .3 : .6; flinch = .05 * Math.sin(t * 21); }
+  me.root.visible = !inB && !(t >= L('02').start && t < L('07').start); me.root.position.copy(mePos); me.root.rotation.y = meRot; pose(me, meSegs, t);
+  setFear(me, fear, t, tears); bodyFear(me, fear, t, flinch);
+  if (S(noT - .3, L('09m').start)) me.bone('Head').rotation.y += .35 * Math.sin((t - noT + .3) * 11) * (1 - clamp((t - noT - .5) / .4));   // shakes his head: no
+  me.root.updateMatrixWorld(true);
+  const hp = me.bone('Head').getWorldPosition(V(0, 0, 0)), hr = me.bone('hand_r').getWorldPosition(V(0, 0, 0)), ah = able.bone('Head').getWorldPosition(V(0, 0, 0));
+  brush.visible = scrub; bpool.visible = scrub; if (scrub) { brush.position.set(hr.x, .05, hr.z); brush.rotation.y = .3 * Math.sin(t * 6); bpool.position.set(hr.x + .05, .006, hr.z + .08); }
+  // ---- lights
+  const flick = S(L('08').start - .3, L('08').start) ? (Math.sin(t * 70) > 0 ? 1 : .1) : 1, dark = after;
+  tubes.forEach(([l, f]) => { l.intensity = dark ? 0 : 3.4 * flick; f.material.color.setHex(dark ? 0x202224 : 0xeef4ff); });
+  const rp = .5 + .5 * Math.sin(t * 2.4);
+  alarm.intensity = dark ? 6 + 4 * rp : 0; alarmBox.material.color.setRGB(dark ? .4 + .5 * rp : .2, .04, .04);
+  spot.intensity = dark ? 14 : 60; cold.intensity = after ? (cut ? 40 : 16) : (S(coffT - .1, L('05').start) || S(boxT - .2, L('07').start) ? 12 + 60 * Math.abs(rattle) : 4);
+  front.intensity = dark ? 12 : 40;
+  hemi.intensity = inB ? 1.0 : dark ? .8 : 1.1;
+  if (loopShot || S(L('08m').start - .2, L('09').start) || S(L('09m').start, tEnd + 1)) { face.intensity = 10; face.position.copy(ah).add(V(.4, .6, .9)); face.target.position.copy(ah); }
+  else if (S(L('09').start, L('09m').start) || S(doorT - .1, L('08m').start)) { face.intensity = 9; face.position.copy(hp).add(V(.5, .4, -.9)); face.target.position.copy(hp); }
+  else face.intensity = 0;
+  spot.visible = !cut;
+  FRONT.forEach(f => f.visible = !cut); door.visible = !cut; locks.forEach(l => l.visible = !cut); bigLock.visible = keyhole.visible = !cut;
+  // ---- camera (always moving)
+  let pos, look, fov = 50, burn = 0, shake = 0; const CC = V(0, 1.5, -2.5), DOOR = V(0, 1.25, -1);
+  if (loopShot) { const k = open1 ? t / L('02').start : clamp((t - loopStart) / 2.5); const mf = V(Math.sin(LOOP.meRot), 0, Math.cos(LOOP.meRot)); pos = hp.clone().add(mf.multiplyScalar(lerp(.14, .2, k))).add(V(0, .02 + .01 * Math.sin(t * 5), 0)); look = ah.clone().add(V(0, -.25, 0)); fov = lerp(62, 57, k); burn = .16; shake = .003; }
+  else if (t < L('03').start) {
+    if (t < thouT - .1) { const u = prog('02'); const a = lerp(.45, .2, u); pos = V(Math.sin(a) * 5.2, lerp(2.2, 1.9, u), -2.5 + Math.cos(a) * 5.2); look = CC.clone().add(V(0, .1, 0)); fov = 50; }
+    else { const u = clamp((t - thouT) / (L('03').start - thouT)); pos = V(lerp(-.35, -.55, u), lerp(1.95, 1.85, u), lerp(.0, -.2, u)); look = V(-.95, lerp(1.9, 1.7, u), -1); fov = 42; } }   // the carvings, up close
+  else if (t < coffT - .1) { const u = clamp((t - L('03').start) / (coffT - L('03').start)); pos = DOOR.clone().add(V(lerp(.3, .15, u), lerp(.1, .05, u), lerp(2.3, 1.8, u))); look = DOOR.clone().add(V(0, -.05, 0)); fov = 40; }
+  else if (t < L('05').start) { const u = clamp((t - coffT) / (L('05').start - coffT)); const tgt = V(0, lerp(1.4, 2.0, u), -2.4);           // inside the cube: the chained coffin
+    pos = V(lerp(1.0, .6, u), lerp(1.3, 1.7, u), lerp(.9, .4, u)); look = tgt; fov = 50; burn = t > ableT ? .1 : 0; shake = t > ableT && t < ableT + .8 ? .006 : 0; }
+  else if (inB) {
+    const ap = able.root.getWorldPosition(V(0, 0, 0));
+    if (t < bladeT - .1) { const u = clamp((t - L('05').start) / (bladeT - L('05').start)); pos = V(30.05, lerp(2.15, 2.05, u), lerp(5.0, 4.7, u)); look = V(30 + .1, 1.0, ap.z - 1.0); fov = 46; shake = .002; }
+    else if (t < L('06').start) { const u = clamp((t - bladeT) / (L('06').start - bladeT)); const h = able.bone('hand_r').getWorldPosition(V(0, 0, 0));
+      pos = V(30 + 1.3, lerp(1.35, 1.5, u), lerp(-.1, -.4, u)); look = V(30 + lerp(.25, .0, u), lerp(1.2, 1.0, u), lerp(.4, 1.0, u)); fov = 50; burn = .08; }
+    else { const u = clamp((t - L('06').start) / (diesT + .45 - L('06').start)); pos = V(30 + lerp(1.25, 1.2, u), lerp(1.55, 1.4, u), lerp(-1.6, -1.3, u)); look = V(30 - .1, lerp(1.1, .8, u), 1.9); fov = 54; shake = firing ? .006 : .002; } }
+  else if (t < L('07').start) { const u = clamp((t - diesT - .45) / (L('07').start - diesT - .45)); pos = V(lerp(.7, .45, u), lerp(1.5, 1.6, u), lerp(.6, .2, u)); look = V(0, 1.5, -2.5); fov = 50; burn = .12; shake = .003; }   // back in the box (cutaway)
+  else if (t < L('08').start) { if (t < bloodT - .1) { const u = clamp((t - L('07').start) / (bloodT - L('07').start)); pos = V(lerp(1.9, 1.7, u), lerp(1.3, 1.2, u), lerp(.6, .4, u)); look = mePos.clone().add(V(0, .6, 0)); fov = 46; }
+    else { const u = clamp((t - bloodT) / (L('08').start - bloodT)); pos = hr.clone().add(V(lerp(.35, .3, u), lerp(1.25, 1.1, u), lerp(.3, .22, u))); look = V(hr.x, .02, hr.z - .05); fov = 46; } }   // the brush in the blood
+  else if (t < doorT - .1) { const u = clamp((t - L('08').start) / (doorT - L('08').start)); pos = V(lerp(1.1, .9, u), lerp(1.2, 1.4, u), lerp(.5, .2, u)); look = V(-.2, .9, -2.6); fov = 52; burn = .1; }   // inside: the snapped chains, the lid on the floor, the coffin empty
+  else if (t < L('08m').start) { const u = clamp((t - doorT) / (L('08m').start - doorT)); pos = hp.clone().add(V(lerp(.35, .28, u), lerp(.12, .1, u), lerp(.7, .55, u))); look = DOOR.clone().add(V(0, -.1, 0)); fov = 50; }   // over his shoulder: the open door
+  else if (t < L('09').start) { const u = prog('08m'); pos = ah.clone().add(V(lerp(.35, .28, u), lerp(-.3, -.28, u), lerp(.75, .6, u))); look = ah.clone().add(V(0, -.04, 0)); fov = 40; shake = .001; }
+  else if (t < L('09m').start - .3) { const u = prog('09'); pos = hp.clone().add(V(lerp(.12, .08, u), .02, lerp(-.62, -.5, u))); look = hp.clone().add(V(0, -.03, 0)); fov = 44; burn = .1; shake = .002; }
+  else { pos = hp.clone().add(V(0, .02, -.2)); look = ah.clone(); fov = 60; }
+  pos.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  window._dbg = { me: hp.toArray().map(v => +v.toFixed(2)), able: ah.toArray().map(v => +v.toFixed(2)), d: +ah.distanceTo(hp).toFixed(2) };
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---- HUD
+  let hud = '', over = '';
+  if (S(L('02').start, L('03').start)) hud = title('SCP-076', 'KETER') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060');
+  else if (S(L('03').start, coffT)) hud = T('SCP-076-1', 80, 330, 26, .7, 300, 8) + T('LOCKS: 20', 80, 400, 46, 1, 300, 8, 'start', '#ffd080') + (t > keysT ? T('KEYS FOUND: 0', 80, 460, 30, blink(t), 300, 8, 'start', '#ff8080') : '');
+  else if (S(coffT, L('05').start)) hud = T('INTERIOR', 80, 330, 26, .7, 300, 8) + T('93 K', 80, 400, 52, 1, 300, 8, 'start', '#a0c8ff') + (t > ableT ? T('SCP-076-2 "ABLE"', 80, 460, 30, .95, 300, 8, 'start', '#ff8080') : '');
+  else if (inB) hud = T('KILLING CORRIDOR', 80, 330, 28, .85, 300, 8) + T(t < L('06').start ? 'FULL BREACH' : 'NEUTRALIZE', 80, 400, 48, blink(t), 300, 8, 'start', '#ff8080');
+  else if (S(diesT + .45, L('07').start)) hud = T('SCP-076-2', 80, 330, 28, .85, 300, 8) + T('REFORMING', 80, 400, 48, 1, 300, 8, 'start', '#a0c8ff') + T('ETA: HOURS', 80, 455, 26, .7, 300, 6);
+  else if (S(L('08').start, L('08m').start)) hud = T('CONTAINMENT', 80, 330, 26, .7, 300, 8) + T('BREACH', 80, 400, 52, blink(t), 300, 8, 'start', '#ff8080') + T('FLOOD IN 90:00', 80, 460, 28, .9, 300, 6, 'start', '#ffb060');
+  if (S(L('01').start - .05, L('01').start + .12) || S(ableT - .05, ableT + .08) || S(bladeT - .04, bladeT + .06) || S(diesT - .05, diesT + .08) || S(L('09m').start - .05, L('09m').start + .08)) over += `<rect width="${W}" height="${H}" fill="#fff" opacity=".3"/>`;
+  if (inB && t > bladeT + .9 && t < bladeT + 1.3) over += `<rect width="${W}" height="${H}" fill="#a00" opacity=".25"/>`;
+  if (dark && !inB) over += `<rect width="${W}" height="${H}" fill="#ff1a10" opacity="${.02 + .03 * rp}"/>`;
+  if (t >= tEnd + .15) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".5"/>` + over + hud + captionM(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>

@@ -1,0 +1,195 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-999, low-poly 3D, told by D-4172. Horror set-up, wholesome twist, horror sting at the end.
+// Hook format: the first and last shots are the same framing (him against the wall, something at the back of a dark cell), so it loops.
+import { THREE, load, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const renderer = makeRenderer(document.getElementById('g')), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x040405); scene.fog = new THREE.FogExp2(0x040405, .05);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .03, 60);
+let seed = 99; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0, s = 1) => { o.position.set(x, y, z); o.rotation.y = ry; if (typeof s === 'number') o.scale.setScalar(s); parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const asset = async p => (await load('../assets/props/' + p)).scene;
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+const [wallP, doorP, frameP, crateP] = await Promise.all(['scifi_megakit/Walls/WallAstra_Straight.gltf', 'scifi_megakit/Platforms/Door_DarkMetal.gltf', 'scifi_megakit/Platforms/Door_Frame_SquareTall.gltf', 'scifi_megakit/Props/Prop_Crate3.gltf'].map(asset));
+
+// =========== the test cell: concrete, a heavy pen door at the back ===========
+const A = new THREE.Group(); scene.add(A);
+{ const g = new THREE.PlaneGeometry(6, 6, 12, 12).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const k = .75 + R() * .25; for (let j = 0; j < 3; j++) c.set([.42 * k, .43 * k, .45 * k], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  put(A, new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))); }
+for (const [x, z, ry] of [[0, -3, 0], [-3, 0, Math.PI / 2], [3, 0, -Math.PI / 2], [0, 3, Math.PI]]) {
+  const g = new THREE.Group(); put(A, g, x, 0, z, ry);
+  for (let a = 0; a < 12; a++) for (let b = 0; b < 6; b++) { const v = .36 + R() * .08; const blk = new THREE.Mesh(new THREE.BoxGeometry(.49, .49, .04), lam(new THREE.Color(v, v * 1.01, v * 1.04))); blk.position.set(-3 + .25 + a * .5, .25 + b * .5, 0); g.add(blk); }
+  put(g, box(6, .12, .06, 0xc8a020), 0, .9, .03);   // a yellow hazard stripe
+}
+put(A, box(6, .1, 6, 0x1c1d20), 0, 3.05, 0);
+put(A, frameP.clone(), 0, 0, -2.95, 0, .6); const penDoor = put(A, doorP.clone(), 0, 0, -2.93, 0, .6);
+put(A, sign(['SCP-999', 'CONTAINMENT PEN'], 1.1, .36, '#d8c23a', '#151515', 'bold 54px Inter, Arial'), 1.5, 2.1, -2.96);
+put(A, frameP.clone(), 1.6, 0, 2.95, Math.PI, .55); put(A, doorP.clone(), 1.6, 0, 2.97, Math.PI, .55);
+// candy on the floor (its food), seen once the lights are warm
+const candy = new THREE.Group(); A.add(candy);
+for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.03, 6, 4), lam([0xe03030, 0x30a0e0, 0xf0d020, 0x40c040, 0xe07a20, 0x7a3a20][i % 6])); m.scale.y = .55; m.position.set(-1.6 + R() * 1.4, .02, -2.4 + R() * 1.2); candy.add(m); }
+put(A, new THREE.Mesh(new THREE.CylinderGeometry(.28, .2, .14, 10), lam(0xb0b4b8)), -.9, .07, -2.2);
+const topL = new THREE.PointLight(0xdfe8ff, 0, 10, 1.2); topL.position.set(0, 2.85, 0); A.add(topL);
+put(A, box(.8, .05, .2, 0xe8eef8), 0, 2.98, 0);
+const warmL = new THREE.PointLight(0xffb070, 0, 8, 1.2); warmL.position.set(-.5, 2.2, .8); A.add(warmL);
+const hemi = new THREE.HemisphereLight(0x6a7488, 0x141210, .4); A.add(hemi);
+
+// =========== a corridor for the archive footage (x = 40) ===========
+const C = new THREE.Group(); C.position.set(40, 0, 0); scene.add(C);
+const CW = 1.4, CL = 14, KIT = .8;
+put(C, box(CW * 2, .1, CL, 0x3a3b3e), 0, -.05, -CL / 2 + 2); put(C, box(CW * 2, .1, CL, 0x202124), 0, 2.5, -CL / 2 + 2);
+for (let z = 2; z > -CL + 2; z -= 4 * KIT) { put(C, wallP.clone(), -CW, 0, z - 2 * KIT, 0, KIT); put(C, wallP.clone(), CW, 0, z - 2 * KIT, Math.PI, KIT); }
+put(C, crateP.clone(), -.8, 0, -6.5, .3, .5);
+for (const z of [0, -4, -8]) { const l = new THREE.PointLight(0xf0f4ff, 5, 7, 1.3); l.position.set(0, 2.3, z); C.add(l); }
+C.add(new THREE.HemisphereLight(0x8a94a8, 0x202020, .6));
+const flash = new THREE.PointLight(0xffd080, 0, 4, 1.5); scene.add(flash);
+const bullet = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .5), new THREE.MeshBasicMaterial({ color: 0xffe0a0 })); scene.add(bullet);
+
+// =========== SCP-999: a dome of translucent orange slime, wobbling, with pseudopods ===========
+function makeBlob() {
+  const g = new THREE.Group();
+  const geo = new THREE.IcosahedronGeometry(1, 3); const base = geo.attributes.position.array.slice();
+  const mat = new THREE.MeshPhongMaterial({ color: 0xffa030, emissive: 0x3a1600, specular: 0x6a5040, shininess: 25, transparent: true, opacity: .9, flatShading: true });
+  const body = new THREE.Mesh(geo, mat); body.castShadow = true; g.add(body);
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.55, 1), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: .35 })); g.add(core);
+  const pods = [0, 1, 2].map(i => { const p = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .4, 3, 6), mat); g.add(p); return p; });
+  const glow = new THREE.PointLight(0xff8a30, 0, 3.5, 1.4); g.add(glow);
+  g.userData = { body, core, pods, glow, base };
+  g.wobble = (t, amt = 1, sx = .7, sy = .38, sz = .7) => {
+    const p = geo.attributes.position, b = base;
+    for (let i = 0; i < p.count; i++) { const x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2];
+      const n = 1 + amt * (.06 * Math.sin(x * 4 + t * 5) + .05 * Math.sin(z * 5 - t * 6.3) + .04 * Math.sin(y * 6 + t * 7.7));
+      p.setXYZ(i, x * n * sx, Math.max(y, -.15) * n * sy, z * n * sz); }
+    p.needsUpdate = true; geo.computeVertexNormals();
+    core.scale.set(sx * .8, sy * .7, sz * .8); core.position.y = sy * .1;
+  };
+  return g;
+}
+const blob = makeBlob(); scene.add(blob);
+const podsTo = (t, mode, k = 1) => { const [a, b, c] = blob.userData.pods; const s = blob.scale.x;
+  if (mode === 'off') { for (const p of blob.userData.pods) p.visible = false; return; }
+  for (const p of blob.userData.pods) p.visible = true;
+  if (mode === 'tickle') { // three busy feelers, wiggling at his sides and face
+    [[.45, .2, .35], [-.45, .2, .35], [0, .35, .7]].forEach(([x, y, z], i) => { const p = [a, b, c][i]; p.position.set(x / s, y / s, z / s);
+      p.rotation.set(1.1 + Math.sin(t * 17 + i * 2) * .5, 0, Math.sin(t * 13 + i) * .6); p.scale.setScalar(1 / s); });
+  } else if (mode === 'hug') { // two arms around him, one nuzzling
+    [[.42, .25, .2], [-.42, .25, .2], [0, .3, .25]].forEach(([x, y, z], i) => { const p = [a, b, c][i]; p.position.set(x / s, y / s, z / s);
+      p.rotation.set(i === 2 ? .6 + Math.sin(t * 6) * .3 : 1.4, i === 0 ? .6 : i === 1 ? -.6 : 0, 0); p.scale.setScalar(.9 / s); });
+  } else { // reaching up in front (crawling, leaping)
+    [[.3, .3, .3], [-.3, .3, .3], [0, .4, .45]].forEach(([x, y, z], i) => { const p = [a, b, c][i]; p.position.set(x / s, y / s, z / s);
+      p.rotation.set(.5 + Math.sin(t * 4 + i) * .3 * k, 0, (i - 1) * .4); p.scale.setScalar(.8 / s); });
+  } };
+
+// =========== people ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }); scene.add(shadowy(me.root));
+// a laugh on top of setFear: wide open mouth bouncing, eyes squeezed into crescents
+function laugh(h, k, t) { const F = h.face; if (!F || k <= 0) return;
+  for (const e of F.eyes) { const b = e.userData.base; e.scale.set(b.s.x * (1 + .15 * k), b.s.y * (1 - .7 * k), 1); }
+  const m = F.mouth, b = m.userData.base, bounce = .6 + .4 * Math.abs(Math.sin(t * 16));
+  m.scale.set(b.s.x * (1 + .5 * k), b.s.y * (1 + 2.6 * k * bounce), 1); m.position.copy(b.p).addScaledVector(F.up, -F.hs * .03 * k); }
+// SCP-173: the concrete statue, with spray-paint on its face
+const s173 = makeHuman(lib, { suit: 0x8a857c, skin: 0x8a857c, boots: 0x7a756c, number: '', face: false }); scene.add(shadowy(s173.root));
+{ const hc = s173.head.getCenter(new THREE.Vector3()), hs = s173.head.getSize(new THREE.Vector3()), hb = s173.bone('Head');
+  for (const [c, x, y, r] of [[0xb02018, -.22, .12, .2], [0x30a040, .22, .12, .2], [0xb02018, 0, -.22, .26]]) {
+    const d = new THREE.Mesh(new THREE.CircleGeometry(hs.x * r, 7), lam(c)); d.position.set(hc.x + x * hs.x, hc.y + y * hs.y, hc.z + hs.z * .52); s173.root.add(d); hb.attach(d); } }
+// the archive footage: a guard and a researcher
+const guard = makeHuman(lib, { suit: 0x1e2430, skin: 0xb08a70, boots: 0x111111, number: '', face: false }); scene.add(shadowy(guard.root));
+const doc = makeHuman(lib, { suit: 0xe6e6e0, skin: 0xc89a7c, boots: 0x333333, number: '' }); scene.add(shadowy(doc.root));
+const gun = box(.04, .1, .22, 0x111111); guard.bone('hand_r').add(gun); gun.position.set(0, .08, .08);
+
+window.ready = true;
+const SHOW = g => { A.visible = g === A; C.visible = g === C; };
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re), S = (a, b) => t >= a && t < b;
+  const tEnd = L('08').end, openT = W_('03', /opened/i), orangeT = W_('03', /orange/i), leapT = L('04').start + .15, landT = leapT + .55, moveT = W_('04', /move/i),
+        tickT = W_('05', /tickling/i), bulletT = W_('07', /bullet/i), tmrwT = W_('08', /tomorrow/i);
+  // which beat are we in
+  const dark173 = t >= tmrwT - .1, open1 = t < L('02').start, loopShot = open1 || dark173;
+  const lying = S(moveT - .05, L('06').start), carry = S(L('06').start, L('07').start) || S(L('08').start, tmrwT - .1), archive = S(L('07').start, L('08').start);
+  let set = archive ? C : A;
+  // ---- D-4172
+  let meSegs = [{ clip: 'Idle_Loop', t0: -9 }], mePos = V(.6, 0, 2.45), meRot = Math.PI, fear = .5, tears = 0, flinch = 0, lk = 0;
+  if (loopShot) { meSegs = [{ clip: 'Crouch_Idle_Loop', t0: -9 }]; mePos = V(.7, 0, 1.2); meRot = Math.PI; fear = 1; tears = dark173 ? .8 : .3; }
+  else if (t < L('04').start) { fear = t < openT ? .6 : .85; if (t >= orangeT) flinch = Math.exp(-(t - orangeT) * 3) * .8; }
+  else if (t < moveT - .05) { meSegs = [{ clip: 'Hit_Knockback', t0: landT - .1, hold: true }]; fear = 1; }
+  else if (lying) { meSegs = [{ clip: 'LayToIdle', t0: -9, hold: true, speed: 0 }]; mePos = V(-.2, 0, .2); meRot = Math.PI / 2; fear = t < tickT ? .9 : 0; lk = t < tickT ? 0 : clamp((t - tickT) / .3); }
+  else if (carry) { meSegs = [{ clip: 'Walk_Carry_Loop', t0: -9, speed: 0, offset: .2 }]; mePos = V(.2, 0, .6); meRot = Math.PI + .5; fear = 0; lk = .45; }
+  me.root.position.copy(mePos); me.root.rotation.y = meRot; pose(me, meSegs, lying ? -8.9 : t);
+  setFear(me, fear, t, tears); bodyFear(me, lk > .5 ? .9 : fear, t, flinch + (lk > .5 ? .25 * Math.abs(Math.sin(t * 9)) : 0)); laugh(me, lk, t);
+  me.root.updateMatrixWorld(true);
+  const hp = me.bone('Head').getWorldPosition(V(0, 0, 0)), pel = me.bone('pelvis').getWorldPosition(V(0, 0, 0)), chest = me.bone('spine_03').getWorldPosition(V(0, 0, 0));
+  // ---- SCP-999
+  blob.visible = !archive || true; let bx = V(0, 0, -3.4), bs = .9, wob = 1, mode = 'reach', sx = .7, sy = .38, sz = .7, glowI = 1.2;
+  if (open1) { bx = V(-1.0, 0, -2.0); glowI = 1.6 + .6 * Math.sin(t * 3); mode = 'off'; }
+  else if (t < L('03').start) { bx = V(0, 0, -3.6); }
+  else if (t < L('04').start) { const k = clamp((t - openT - .3) / Math.max(.5, L('04').start - openT - .3)); bx = V(0, 0, lerp(-3.4, -1.4, ease(k))); wob = 1.4; }
+  else if (t < moveT - .05) { const k = clamp((t - leapT) / (landT - leapT)); const tgt = chest.clone(); bx = V(0, 0, -1.4).lerp(tgt, k); bx.y += Math.sin(k * Math.PI) * 1.1 - (k > 0 ? .2 : 0); sy = lerp(.38, .55, Math.sin(k * Math.PI)); sx = sz = lerp(.7, .5, Math.sin(k * Math.PI)); }
+  if (lying) { // it pours over him from the neck down
+    const along = pel.clone().sub(hp).setY(0).normalize(), ln_ = hp.distanceTo(pel);
+    bx = pel.clone().addScaledVector(along, ln_ * .25); bx.y = 0; sx = .42; sy = .3; sz = ln_ * .8; blob.rotation.set(0, Math.atan2(along.x, along.z), 0); wob = t < tickT ? 1 : 2.2; mode = t < tickT ? 'reach' : 'tickle';
+  } else blob.rotation.set(0, 0, 0);
+  if (carry) { bx = chest.clone().add(V(Math.sin(meRot), 0, Math.cos(meRot)).multiplyScalar(.28)); bx.y -= .32; sx = sz = .34; sy = .3; wob = .7; mode = 'hug'; blob.rotation.y = meRot; }
+  if (archive) { // it throws itself in front of the researcher
+    const k = clamp((t - (bulletT - .5)) / .45); bx = V(40 + lerp(1.0, .1, k), Math.sin(k * Math.PI) * .7, lerp(-3.2, -4.4, k)); sx = sz = .5; sy = .36; mode = 'reach';
+    if (t > bulletT + .05) { const h = Math.exp(-(t - bulletT) * 3); sx = sz = .5 + .25 * h; sy = .36 - .2 * h; wob = 2.5; } }
+  if (dark173) blob.visible = false; else blob.visible = true;
+  blob.position.copy(bx); blob.scale.setScalar(1); blob.wobble(t, wob, sx, sy, sz); podsTo(t, mode); blob.userData.glow.intensity = glowI * (lk > 0 || carry ? 1.6 : 1);
+  if (lying || carry) blob.userData.pods.forEach(p => p.visible = mode !== 'off'); if (carry) blob.userData.pods[2].visible = false;
+  // the pen door slides up
+  penDoor.position.y = t >= openT && !loopShot ? clamp((t - openT) / .8) * 1.7 : 0;
+  // ---- SCP-173 (only in the last beat, at the back where 999 was in the first)
+  s173.root.visible = dark173; s173.root.position.set(-1.0, 0, -2.0); s173.root.rotation.y = 0; pose(s173, [{ clip: 'Idle_Loop', t0: -9 }], -8.5);
+  // ---- archive: guard fires at the researcher, 999 takes the bullet
+  guard.root.visible = doc.root.visible = archive;
+  if (archive) { guard.root.position.set(40 + .3, 0, -9); guard.root.rotation.y = 0; pose(guard, [{ clip: 'Pistol_Aim_Neutral', t0: -9 }, { clip: 'Pistol_Shoot', t0: bulletT - .05, hold: true }], t);
+    doc.root.position.set(40 - .2, 0, -2.6); doc.root.rotation.y = Math.PI + .2; pose(doc, [{ clip: 'Idle_Loop', t0: -9 }, { clip: 'Hit_Chest', t0: bulletT, hold: true }], t); setFear(doc, .9, t); }
+  const bt = (t - (bulletT - .05)) / .12; bullet.visible = archive && bt > 0 && bt < 1; bullet.position.set(40 + lerp(.35, .1, bt), 1.35, lerp(-8.6, -4.4, clamp(bt)));
+  flash.position.set(40 + .4, 1.5, -8.6); flash.intensity = archive && t > bulletT - .05 && t < bulletT + .08 ? 30 : 0;
+  // ---- lights: cold and dim, warm once it is happy with him, flickering at the end
+  const warm = clamp((t - tickT) / 1.5) * (archive || dark173 ? 0 : 1);
+  topL.intensity = loopShot ? (dark173 ? (Math.sin(t * 23) > .2 || Math.sin(t * 7) > .7 ? 4.5 : .4) : 2.6) : 6 * (1 - .4 * warm); warmL.intensity = 7 * warm; hemi.intensity = loopShot ? .15 : .4 + .2 * warm;
+  candy.visible = warm > 0;
+  // ---- camera
+  let pos, look, fov = 50, burn = 0, shake = 0;
+  if (loopShot) { pos = V(1.15, 1.4, 2.75); look = V(-.45, .5, -2.0); fov = 50; burn = .3; shake = .003; }
+  else if (t < L('03').start) { const k = prog('02'); pos = V(-2.3, lerp(2.3, 2.1, k), 2.4); look = V(.2, .8, -1.2); fov = 56; }
+  else if (t < L('04').start) { if (t < orangeT + .3) { pos = V(.5, .32, .2); look = V(0, .4, -2.6); fov = 50; } else { pos = hp.clone().add(V(-.12, .02, -.6)); look = hp.clone(); fov = 40; burn = .2; } }
+  else if (t < moveT - .05) { pos = chest.clone().add(V(-2.1, .5, -.9)); look = chest.clone().add(V(0, -.2, 0)); fov = 52; shake = t > landT ? .01 * Math.exp(-(t - landT) * 3) : 0; }
+  else if (lying) { if (t < tickT) { pos = pel.clone().add(V(.25, 2.5, .2)); look = pel.clone(); fov = 50; } else { { const al = pel.clone().sub(hp).setY(0).normalize(); const sd = V(-al.z, 0, al.x); pos = hp.clone().lerp(pel, .4).addScaledVector(sd, 1.3).add(V(0, .9, 0)); look = hp.clone().lerp(pel, .35); fov = 48; } shake = .004; } }
+  else if (carry) { if (t < L('07').start) { pos = V(-1.3, 1.5, -.8); look = chest.clone().add(V(0, -.15, 0)); fov = 46; } else { { const fw = V(Math.sin(meRot), 0, Math.cos(meRot)); pos = hp.clone().addScaledVector(fw, 2.1).add(V(fw.z * .4, -.25, -fw.x * .4)); look = hp.clone().add(V(0, -.4, 0)); fov = 46; } } }
+  else if (archive) { pos = V(40 + 1.0, 1.4, -.4); look = V(40 - .2, 1.0, -5); fov = 50; shake = t > bulletT ? .012 * Math.exp(-(t - bulletT) * 4) : 0; }
+  else { pos = V(0, 1.6, 2); look = V(0, 1, 0); }
+  SHOW(set);
+  pos.add(V(Math.sin(t * 13) * shake, Math.sin(t * 9.7) * shake, 0));
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(pos); cam.lookAt(look);
+  if (window.DBGCAM) { const d = window.DBGCAM; cam.position.set(...d[0]); cam.lookAt(...d[1]); cam.fov = 60; cam.updateProjectionMatrix(); }
+  retro.u.burn.value = burn; retro.render(scene, cam, t);
+  // ---- HUD
+  let hud = '', over = '';
+  if (S(L('02').start, L('03').start)) hud = title('SCP-999', 'SAFE') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060');
+  else if (S(openT, L('04').start)) hud = T('PEN DOOR', 80, 330, 26, .7, 300, 8) + T('OPEN', 80, 390, 44, blink(t), 300, 8, 'start', '#ff8080');
+  else if (S(landT, tickT)) hud = T('HEART RATE', 80, 330, 26, .7, 300, 8) + T(String(150 + Math.round((t * 7) % 30)), 80, 400, 64, 1, 200, 8, 'start', '#ff8080');
+  else if (S(tickT, L('06').start)) hud = T('HEART RATE', 80, 330, 26, .7, 300, 8) + T('LAUGHING', 80, 395, 48, 1, 300, 8, 'start', '#ffc070');
+  else if (S(L('06').start, L('07').start)) hud = T('SCENT DETECTED', 80, 330, 26, .7, 300, 8) + T('CHOCOLATE', 80, 390, 44, 1, 300, 8, 'start', '#ffb070');
+  else if (archive) { hud = T('ARCHIVE FOOTAGE', 80, 330, 26, .8, 300, 8) + T('● REC', 80, 385, 30, blink(t), 300, 6, 'start', '#ff5050'); over += `<rect width="${W}" height="${H}" fill="#7a5a30" opacity=".18"/>`; }
+  else if (S(tmrwT, tEnd - .2)) hud = T('TRANSFER ORDER', 80, 330, 26, .7, 300, 8) + T('SCP-173', 80, 390, 44, blink(t), 300, 8, 'start', '#ff8080');
+  if (S(L('01').start - .05, L('01').start + .12) || S(tmrwT - .1, tmrwT + .05)) over += `<rect width="${W}" height="${H}" fill="#fff" opacity=".35"/>`;
+  if (warm > 0 && !loopShot) over += `<rect width="${W}" height="${H}" fill="#ff9a40" opacity="${.06 * warm}"/>`;
+  if (t >= tEnd + .1) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  const g = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".45"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+  document.getElementById('c').innerHTML = g;
+};
+</script></body></html>

@@ -1,0 +1,229 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden} #g{position:absolute;left:0;top:0;width:1080px;height:1920px} #h,#c{position:absolute;left:0;top:0}</style>
+<script src="../ll.js"></script></head><body>
+<canvas id="g" width="1080" height="1920"></canvas>
+<canvas id="h" width="1080" height="1920"></canvas>
+<svg id="c" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="importmap">{"imports":{"three":"../three.module.js","three/addons/":"../jsm/"}}</script>
+<script type="module">
+// SCP-280 "Eyes in the Dark", low-poly 3D, told by D-4172. Something moves on screen every second (retention).
+// Lore shown on screen (scp-wiki SCP-280 by Dr Gears): a black human-shaped mass, two hands with very long thin fingers, no legs:
+// the lower body fades away above the ground. It glides with its hands held out ("sleepwalker pose"), senses human life, comes to
+// 14 cm and tears. It is pushed back by light. Its two large white eyes do not work: they only show while it RETREATS, like the
+// eyespots on some insects. In a fully lit area it fades and re-appears somewhere else. In the dark it is taken for a shadow or clothing.
+// Hook format: first shot = its white eyes in the flashlight. Last shot = the eyes are gone, and it is behind him.
+import { THREE, loadMannequins, makeHuman, pose, makeRetro, makeRenderer, setFear, bodyFear } from '../kit3d.js';
+const gCanvas = document.getElementById('g'), hx = document.getElementById('h').getContext('2d');
+const renderer = makeRenderer(gCanvas), retro = makeRetro(renderer, 450, 800);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x04060a); scene.fog = new THREE.FogExp2(0x0a0f16, .06);
+const cam = new THREE.PerspectiveCamera(50, 1080 / 1920, .02, 60);
+let seed = 23; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const shadowy = o => { o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; };
+const put = (parent, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; parent.add(shadowy(o)); return o; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c, o));
+const cyl = (r1, r2, h, c, o, n = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), lam(c, o));
+const sph = (r, c, o, a = 8, b = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, a, b), lam(c, o));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function canvasTex(w, h, paint) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = cv; return t; }
+function sign(lines, w, h, bg, fg, font) { const t = canvasTex(512, Math.round(512 * h / w), (x, W2, H2) => { x.fillStyle = bg; x.fillRect(0, 0, W2, H2); x.fillStyle = fg; x.textAlign = 'center'; x.font = font; lines.forEach((l, i) => x.fillText(l, W2 / 2, (i + 1) * H2 / (lines.length + 1) + 14)); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
+function tiles(w, d, base) { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).toNonIndexed(); g.rotateX(-Math.PI / 2); const c = new Float32Array(g.attributes.position.count * 3);
+  for (let f = 0; f < c.length / 9; f++) { const q = Math.floor(f / 2), k = base * ((q + Math.floor(q / Math.ceil(w * 2))) % 2 ? .92 : 1) * (.94 + R() * .08); for (let j = 0; j < 3; j++) c.set([k, k, k * 1.05], f * 9 + j * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); }
+const wall = (parent, w, h, x, y, z, ry, c = 0x4a4e52) => put(parent, box(w, h, .14, c), x, y, z, ry);
+const Y = V(0, 1, 0);
+// =========== corridor (x 0, runs along z from +4 to -12) ===========
+const HALL = new THREE.Group(); scene.add(HALL);
+function room(par, w, z0, z1, h, cw, o = {}) { const L = z1 - z0, zc = (z0 + z1) / 2; const f = put(par, tiles(w, L, o.f || .34), 0, 0, zc); put(par, box(w, .1, L, 0x2a2e34), 0, h + .05, zc);
+  for (const s of [-1, 1]) { put(par, box(.14, h, L, cw), s * (w / 2 + .07), h / 2, zc); put(par, box(.03, .12, L, 0x30363e), s * (w / 2 - .01), .06, zc); put(par, box(.03, .1, L, o.stripe || 0x8a6a1c), s * (w / 2 - .01), 1.05, zc); }
+  put(par, box(w, h, .14, cw), 0, h / 2, z0 - .07); if (!o.open) put(par, box(w, h, .14, cw), 0, h / 2, z1 + .07); return f; }
+room(HALL, 3, -12, 4, 3, 0x6b747e); for (let z = -11; z < 4; z += 2.5) for (const s of [-1, 1]) put(HALL, box(.16, 3, .22, 0x515a64), s * 1.44, 1.5, z);
+for (const [y, c] of [[2.7, 0x7a5038], [2.52, 0x566069]]) { const p = cyl(.06, .06, 16, c); p.rotation.x = Math.PI / 2; put(HALL, p, -1.3, y, -4); }
+for (const [s, z] of [[1, -2.2], [-1, -4.8], [1, -7.2]]) { const g = new THREE.Group(); put(HALL, g, s * 1.47, 0, z, -s * Math.PI / 2); put(g, box(1.1, 2.2, .1, 0x39424b), 0, 1.1, 0); put(g, box(.06, .2, .1, 0xc0c4c8), .4, 1.05, .05); }
+put(HALL, box(1.3, 2.3, .1, 0x39424b), 0, 1.15, -11.95);
+const lampAt = (par, x, y, z) => { const l = new THREE.PointLight(0xe8f0ff, 0, 8, 1.1); l.position.set(x, y - .35, z); par.add(l); const m = box(1.1, .05, .3, 0x30343a); put(par, m, x, y - .03, z); return [l, m]; };
+const hl = [-1, -4.5, -8].map(z => lampAt(HALL, 0, 3, z));
+// =========== its cell: 5 x 5 m, nothing inside ===========
+const CELL = new THREE.Group(); scene.add(CELL); const CX = 30; CELL.position.x = CX;
+room(CELL, 5, -2.5, 2.5, 3.2, 0x66707a, { f: .32 }); for (let i = -2; i <= 2; i++) put(CELL, box(.03, 3.2, .03, 0x4a525a), i * 1.0 + .5, 1.6, -2.49);
+{ const g = new THREE.Group(); put(CELL, g, 0, 0, 2.45, Math.PI); put(g, box(1.2, 2.2, .12, 0x39424b), 0, 1.1, 0); put(g, sign(['KEEP DARK'], .9, .26, '#8a1616', '#fff', 'bold 90px Inter, Arial'), 0, 1.7, .08); }
+const cl = [[-1.2, 0], [1.2, 0]].map(([x, z]) => lampAt(CELL, x, 3.2, z));
+// =========== a locker room (coats on hooks: it is mistaken for clothing), also the "other room" ===========
+const LOCK = new THREE.Group(); scene.add(LOCK); const LX = 60; LOCK.position.x = LX;
+room(LOCK, 4.4, -2, 5, 3, 0x6a6f70, { f: .34, stripe: 0x2f5f6a }); put(LOCK, box(3.6, .1, .06, 0x5a4630), 0, 1.98, -1.94);
+const coat = (x, c) => { const g = new THREE.Group(); put(LOCK, g, x, 0, -1.84); const b = cyl(.12, .27, 1.05, c, {}, 7); b.scale.z = .5; put(g, b, 0, 1.38, 0); for (const s of [-1, 1]) { const a = cyl(.05, .065, .75, c, {}, 6); put(g, a, s * .24, 1.42, 0); a.rotation.z = s * .14; } put(g, sph(.1, c), 0, 1.92, 0); };
+coat(-.72, 0x5a4c38); coat(-.12, 0x46544a);
+put(LOCK, box(1.6, .08, .45, 0x7a6244), 1.1, .46, -.9); for (const x of [.4, 1.8]) put(LOCK, box(.06, .44, .4, 0x3a4046), x, .22, -.9);
+const ll = [lampAt(LOCK, 0, 3, .3)];
+// =========== lights ===========
+const hemi = new THREE.HemisphereLight(0x9ab0cc, 0x1a1c20, .5); scene.add(hemi);
+const key = new THREE.SpotLight(0xe8eeff, 0, 10, .7, .7, 1.1); scene.add(key, key.target); key.castShadow = true; key.shadow.mapSize.set(512, 512); key.shadow.bias = -.002;
+const torch = new THREE.SpotLight(0xfff0cc, 0, 16, .3, .45, .9); scene.add(torch, torch.target); torch.castShadow = true; torch.shadow.mapSize.set(1024, 1024); torch.shadow.bias = -.002; torch.shadow.camera.near = .1;
+const rim = new THREE.PointLight(0x7fa8e8, 0, 6, 1); scene.add(rim);
+// a visible beam (additive cone, fades along its length)
+const beamG = new THREE.CylinderGeometry(.03, 1, 1, 20, 6, true); beamG.translate(0, -.5, 0); { const c = [], P = beamG.attributes.position; for (let i = 0; i < P.count; i++) { const k = Math.pow(1 + P.getY(i), 1.6) * .34; c.push(k, k * .93, k * .78); } beamG.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
+const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); scene.add(beam);
+function shine(from, to, pow, o = {}) { torch.position.copy(from); torch.target.position.copy(to); torch.target.updateMatrixWorld(); torch.intensity = 60 * pow; torch.angle = o.a || .3; if (o.cone && pow > .02) { const d = from.clone().sub(to), L = o.len || Math.min(d.length(), 5); beam.visible = true; beam.position.copy(from); beam.quaternion.setFromUnitVectors(Y, d.normalize()); beam.scale.set(Math.tan(torch.angle) * L * .85, L, Math.tan(torch.angle) * L * .85); beam.material.opacity = pow * (o.op || .55); } }
+
+function segm(m, a, b) { const d = b.clone().sub(a), L = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.scale.set(1, Math.max(L, .001), 1); }
+function ik(S, T, la, lb, pole) { const dv = T.clone().sub(S), d = Math.min(dv.length(), (la + lb) * .995); dv.normalize();
+  const along = (la * la - lb * lb + d * d) / (2 * d), hh = Math.sqrt(Math.max(la * la - along * along, 0)); const p = pole.clone().sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  return [S.clone().add(dv.clone().multiplyScalar(along)).add(p.multiplyScalar(hh)), S.clone().add(dv.multiplyScalar(d))]; }
+
+// =========== SCP-280: a lathe body that wavers and fades out above the floor, thin arms, very long fingers, smoke. Faces +z ===========
+const smokeTex = canvasTex(64, 64, (x, w) => { const g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(.5, 'rgba(255,255,255,.38)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
+const PROF = [[.05, .12], [.13, .22], [.185, .38], [.2, .58], [.19, .8], [.175, 1.0], [.195, 1.18], [.235, 1.34], [.245, 1.45], [.2, 1.54], [.1, 1.6], [.066, 1.655], [.078, 1.7], [.112, 1.76], [.128, 1.83], [.124, 1.9], [.09, 1.965], [0, 1.995]];
+function make280(n = 64) {
+  const g = new THREE.Group(); scene.add(g); const mat = new THREE.MeshLambertMaterial({ color: 0x0b0c10, vertexColors: true, alphaHash: true }), hard = new THREE.MeshLambertMaterial({ color: 0x0b0c10, alphaHash: true });
+  const geo = new THREE.LatheGeometry(PROF.map(([r, y]) => new THREE.Vector2(r, y)), 16), P = geo.attributes.position, base = P.array.slice(), col = new Float32Array(P.count * 4);
+  for (let i = 0; i < P.count; i++) col.set([1, 1, 1, clamp((base[i * 3 + 1] - .14) / .6)], i * 4); geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const body = new THREE.Mesh(geo, mat); body.castShadow = true; body.frustumCulled = false; g.add(body);
+  const limb = (a, b) => { const q = new THREE.CylinderGeometry(b, a, 1, 6); q.translate(0, .5, 0); const m = new THREE.Mesh(q, hard); m.castShadow = true; m.frustumCulled = false; g.add(m); return m; };
+  const arms = [-1, 1].map(s => ({ s, up: limb(.062, .042), lo: limb(.042, .028), palm: limb(.042, .03), f: Array.from({ length: 5 }, () => [limb(.0135, .0115), limb(.0115, .009), limb(.009, .003)]) }));
+  const eyes = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.CircleGeometry(.043, 14), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, side: THREE.DoubleSide })); m.position.set(s * .054, 1.835, .127); m.rotation.y = s * .3; g.add(m); return m; });
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0xdfe8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); halo.position.set(0, 1.835, .15); g.add(halo);
+  const smoke = Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0x050608, transparent: true, depthWrite: false })); s.userData.r = [R(), R(), R(), R()]; g.add(s); return s; });
+  return { g, body, P, base, mat, hard, arms, eyes, halo, smoke };
+}
+// o: {solid 0..1, eyes 0..1, aL/aR hand targets (local), curl, spread, lean, burst 0..1 (blown into smoke), sm (smoke amount), y, tilt}
+function pose280(E, x, z, yaw, t, o = {}) {
+  const sol = o.solid == null ? 1 : o.solid, burst = o.burst || 0; E.g.visible = true; E.g.position.set(x, (o.y || 0) + .025 * Math.sin(t * 1.7), z); E.g.rotation.set(o.lean || 0, yaw, o.tilt || 0); E.g.scale.setScalar(o.size || 1.06);
+  for (let i = 0; i < E.P.count; i++) { const bx = E.base[i * 3], by = E.base[i * 3 + 1], bz = E.base[i * 3 + 2], low = clamp((1.1 - by) / 1), w = 1 + (.03 + .16 * low) * Math.sin(by * 9 - t * 3.2 + Math.atan2(bz, bx) * 2);
+    E.P.setXYZ(i, bx * w * (1 + burst * .5) + .06 * low * Math.sin(t * 1.6 + by * 4), by, bz * w * (by > 1.62 ? .9 : .72) * (1 + burst * .5) - .12 * low * low * (o.trail || 0)); }
+  E.P.needsUpdate = true; E.body.geometry.computeVertexNormals(); E.mat.opacity = E.hard.opacity = sol; E.body.visible = sol > .02;
+  for (const a of E.arms) { const s = a.s, S = V(s * .2, 1.46, .01), sway = V(.012 * Math.sin(t * 1.9 + s), .02 * Math.sin(t * 1.5 + s * 2), 0), T_ = (s < 0 ? o.aL : o.aR) || V(s * .19, 1.42, .72), [k, h] = ik(S, T_.clone().add(sway), .4, .4, V(s * .7, -1, -.2));
+    const fw = h.clone().sub(k).normalize(), dir = (o.fdir ? o.fdir.clone() : V(0, -.05, 1)).lerp(fw, .35).normalize(), side = V(1, 0, 0).sub(dir.clone().multiplyScalar(dir.x)).normalize(), dn = dir.clone().cross(side).normalize(); if (dn.y > 0) dn.negate();
+    segm(a.up, S, k); segm(a.lo, k, h); const pe = h.clone().add(dir.clone().multiplyScalar(.1)); segm(a.palm, h, pe);
+    a.f.forEach((f, i) => { const th = i === 4, off = th ? -s * .05 : (i - 1.5) * .024, sp = (th ? -s * .6 : (i - 1.5) * .13) * (o.spread == null ? 1 : o.spread); let q = (th ? h.clone().add(dir.clone().multiplyScalar(.04)) : pe.clone()).add(side.clone().multiplyScalar(off)), ang = (o.curl || 0) * .3 + .05 * Math.sin(t * 2.3 + i * 1.3 + s); const len = th ? .08 : [.125, .145, .14, .115][i];
+      const d0 = dir.clone().add(side.clone().multiplyScalar(sp)).normalize(); for (const m of f) { ang += .1 + (o.curl || 0) * .55; const e = q.clone().add(d0.clone().multiplyScalar(Math.cos(ang) * len)).add(dn.clone().multiplyScalar(Math.sin(ang) * len)); segm(m, q, e); q = e; } });
+    for (const m of [a.up, a.lo, a.palm, ...a.f.flat()]) m.visible = sol > .02; }
+  const e = o.eyes || 0; E.eyes.forEach(m => { m.visible = e > .03; m.scale.set(1, Math.max(.02, e), 1); }); E.halo.visible = e > .03; E.halo.material.opacity = .3 * e; E.halo.scale.set(.42, .28 * e, 1);
+  const am = o.sm == null ? 1 : o.sm; E.smoke.forEach((s, i) => { const [a, b, c, d] = s.userData.r, life = (t * (.22 + .25 * c) + b) % 1, an = a * 6.28 + t * .7, up = i % 3 === 0; const r0 = up ? .2 + .1 * d : .16 + .16 * d;
+    const p = V(Math.cos(an) * r0 * (1 + .4 * life), up ? .9 + life * 1.0 : .1 + life * .75, Math.sin(an) * r0 * .8 - .25 * (o.trail || 0) * (1 - life)); if (burst > 0) { p.x += Math.cos(a * 6.28) * burst * (.3 + d); p.z += Math.sin(a * 6.28) * burst * (.3 + c) * .7; p.y = lerp(p.y, .3 + b * 1.7 + burst * .3 * d, Math.min(1, burst * 2)); }
+    s.position.copy(p); s.scale.setScalar((up ? .22 : .34) * (.7 + .6 * d) * (1 + burst * 1.2)); s.material.opacity = am * Math.sin(Math.PI * life) * (up ? .4 : .62) * (burst > 0 ? 1.25 * (1 - burst) : 1); s.visible = s.material.opacity > .01; });
+  E.g.updateMatrixWorld(true);
+}
+const E = make280();
+// =========== a moth with eyespots, on the wall ===========
+const MOTH = new THREE.Group(); scene.add(MOTH); const wingT = canvasTex(256, 256, (x) => { x.clearRect(0, 0, 256, 256); const p = new Path2D('M8,120 C40,20 170,0 246,30 C250,100 190,140 150,150 C170,200 120,250 70,235 C30,215 10,170 8,120Z'); x.fillStyle = '#a06a38'; x.fill(p); x.save(); x.clip(p); x.strokeStyle = '#6a3f1e'; x.lineWidth = 14; for (const r of [250, 205]) { x.beginPath(); x.arc(8, 120, r, 0, 7); x.stroke(); } x.restore(); const c = (r, f) => { x.fillStyle = f; x.beginPath(); x.arc(125, 90, r, 0, 7); x.fill(); }; c(47, '#1a100a'); c(39, '#ffffff'); c(17, '#0a0806'); });
+const wings = [-1, 1].map(s => { const pv = new THREE.Group(), g = new THREE.PlaneGeometry(.3, .3); g.translate(.15, 0, 0); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: wingT, transparent: true, alphaTest: .4, side: THREE.DoubleSide, color: 0x6e5c50, emissive: 0x0a0806 })); m.scale.x = s; pv.add(m); MOTH.add(pv); return pv; });
+{ const b = cyl(.018, .012, .2, 0x2e2014, {}, 6); MOTH.add(b); const h = sph(.022, 0x342416); h.position.y = .11; MOTH.add(h); }
+// flashlight in the hand
+const FL = new THREE.Group(); scene.add(FL); { const b = cyl(.022, .022, .2, 0x24282e); b.rotation.x = Math.PI / 2; FL.add(b); const h = cyl(.042, .026, .07, 0x33383f); h.rotation.x = Math.PI / 2; h.position.z = .12; FL.add(h); } const lens = new THREE.Mesh(new THREE.CircleGeometry(.036, 12), new THREE.MeshBasicMaterial({ color: 0xfff4d8, fog: false })); lens.position.z = .157; FL.add(lens);
+
+// =========== people ===========
+const lib = await loadMannequins();
+const me = makeHuman(lib, { number: 'D-4172' }), sub = makeHuman(lib, { number: 'D-2806', skin: 0xb98a6a }), guard = makeHuman(lib, { suit: 0x2a3340, number: null, cap: 0x1c2229 });
+for (const h of [me, sub, guard]) scene.add(shadowy(h.root));
+function aim(b, childW, targetW) {
+  const p = b.getWorldPosition(V(0, 0, 0)), q = new THREE.Quaternion().setFromUnitVectors(childW.clone().sub(p).normalize(), targetW.clone().sub(p).normalize());
+  const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); b.updateMatrixWorld(true);
+}
+function armTo(h, s, T) {
+  h.root.updateMatrixWorld(true);
+  const ua = h.bone('upperarm_' + s), la = h.bone('lowerarm_' + s), hd = h.bone('hand_' + s);
+  const S = ua.getWorldPosition(V(0, 0, 0)), E = la.getWorldPosition(V(0, 0, 0)), Hn = hd.getWorldPosition(V(0, 0, 0));
+  const a = E.distanceTo(S), b = Hn.distanceTo(E), dv = T.clone().sub(S), d = Math.min(dv.length(), (a + b) * .995); dv.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(a * a - along * along, 0));
+  const side = V(s === 'r' ? -1 : 1, 0, 0).applyQuaternion(h.root.quaternion);
+  let pole = V(0, -1, 0).add(side.multiplyScalar(.6)); pole.sub(dv.clone().multiplyScalar(pole.dot(dv))).normalize();
+  aim(ua, E, S.clone().add(dv.clone().multiplyScalar(along)).add(pole.multiplyScalar(hh)));
+  aim(la, hd.getWorldPosition(V(0, 0, 0)), S.clone().add(dv.multiplyScalar(d)));
+}
+
+window.ready = true;
+window.draw = function (t) {
+  tNow = t; const L = id => ln(id), W_ = (id, re) => wordT(id, re);
+  const tEnd = L('11').end, order = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'], names = { '01': 'eyes', '02': 'hall', '03': 'hunt', '04': 'tear', '05': 'light', '06': 'fake', '07': 'leaving', '08': 'room', '09': 'job', '10': 'there', '11': 'gone' };
+  let shot = 'eyes'; for (const id of order) if (id !== '01' && t >= L(id).start - .05) shot = names[id];
+  const id = Object.keys(names).find(k => names[k] === shot), s0 = shot === 'eyes' ? 0 : L(id).start - .05, u = prog(id), st = t - s0;
+  for (const h of [me, sub, guard]) h.root.visible = false; E.g.visible = MOTH.visible = FL.visible = beam.visible = false;
+  HALL.visible = ['eyes', 'hall', 'light', 'fake', 'leaving'].includes(shot); LOCK.visible = shot === 'hunt' || shot === 'tear' || shot === 'room'; CELL.visible = shot === 'job' || shot === 'there' || shot === 'gone' || shot === 'room';
+  key.intensity = torch.intensity = rim.intensity = 0; key.color.setHex(0xc4d4ea); hemi.intensity = .5; torch.color.setHex(0xfff0cc);
+  const on = (set, k) => set.forEach(([l, m], i) => { const v = Array.isArray(k) ? k[i] : k; l.intensity = 7 * v; m.material.emissive.setRGB(.85 * v, .9 * v, v); }); on(hl, 0); on(cl, 0); on(ll, 0);
+  let p = V(0, 1.6, 3), look = V(0, 1.5, 0), fov = 50, burn = 0, shake = 0; scene.fog.density = .06;
+  const stand = (h, x, z, yaw, segs, f, tears = 0) => { h.root.visible = true; h.root.position.set(x, 0, z); h.root.rotation.set(0, yaw, 0); pose(h, segs, t, .15); setFear(h, f, t, tears); bodyFear(h, f * .7, t); h.root.updateMatrixWorld(true); };
+  const hpos = (h, n = 'Head') => h.bone(n).getWorldPosition(V(0, 0, 0));
+  const torchIn = (h, to, pow, o = {}) => { const dir = to.clone().sub(hpos(h, 'spine_03')).normalize(), side = V(-dir.z, 0, dir.x), hand = hpos(h, 'spine_03').add(dir.clone().multiplyScalar(.42)).add(side.multiplyScalar(o.side == null ? .16 : o.side)).add(V(0, o.up || 0, 0)); armTo(h, 'r', hand.clone().sub(dir.clone().multiplyScalar(.06))); FL.visible = true; FL.position.copy(hand).add(dir.clone().multiplyScalar(.06)); FL.lookAt(to); lens.material.color.setScalar(.1 + .9 * Math.min(1, pow)); shine(FL.position.clone().add(dir.clone().multiplyScalar(.2)), to, pow, Object.assign({ cone: true }, o)); };
+  const back = (a, b) => Math.max(0, 1 - Math.abs(t - a) / b);
+
+  if (shot === 'eyes') {
+    // ---------- cold open: the flashlight finds it, the white eyes are wide open... then they shut and the light dies
+    const e1 = L('01').end, sh = ease(clamp((t - e1 + .02) / .12)), op = 1, k = ease(clamp(t / L('02').start)), fl = t > e1 + .1 ? .12 : 1;
+    pose280(E, 0, -1.6 - .35 * k, 0, t, { eyes: op * (1 - sh), spread: 1.5, curl: .25, aL: V(-.34, 1.5, .58), aR: V(.34, 1.44, .62), lean: -.05 }); shine(V(.25, 1.5, 2.4), V(0, 1.55, -2), 2.2 * fl, { a: .4 }); hemi.intensity = .5; on(hl, [0, .35 * (.3 + .7 * fl), .5 * (.3 + .7 * fl)]); rim.intensity = 5; rim.position.set(.9, 2.4, -2.6);
+    p = V(0, 1.72, lerp(.55, .2, k) - .9 * sh * 0); look = V(0, 1.74, -2); fov = 44; shake = .004;
+  } else if (shot === 'hall') {
+    // ---------- it glides down a dim corridor, hands held out like a sleepwalker, no legs
+    const z = lerp(-4.6, -1.5, u); on(hl, [.3, .85 + .15 * Math.sin(t * 17), 1.3]); hemi.intensity = .8; pose280(E, .12 * Math.sin(t * .9), z, 0, t, { trail: 1, curl: .1 + .1 * Math.sin(t * 2), spread: 1.1 }); rim.intensity = 5; rim.position.set(1.1, 2.4, z - 1);
+    const f = clamp((t - W_('02', /long/i) + .15) / .5), fk = ease(f); p = V(lerp(.75, .55, u), lerp(1.15, 1.5, fk), lerp(.9, .45, u)); look = V(.02, lerp(1.0, 1.32, fk), z + .3); fov = lerp(54, 44, fk);
+  } else if (shot === 'hunt') {
+    // ---------- coats on hooks. One of them is not a coat: it comes off the wall and turns to him
+    const aT = W_('03', /always/i), k = ease(clamp((t - aT + .55) / 1.3)), z = lerp(-1.62, -.42, k), dn = 1 - ease(clamp((t - aT + .5) / .6)); stand(sub, .68, 1.0, -.35 + .5 * Math.sin(st * 1.3), [{ clip: 'Idle_No_Loop', t0: 0 }], .5 + .3 * k);
+    pose280(E, lerp(.45, .42, k), z, 0, t, { aL: V(-.23, 1.42, .72).lerp(V(-.25, .74, .05), dn), aR: V(.23, 1.42, .72).lerp(V(.25, .74, .05), dn), fdir: V(0, -.05, 1).lerp(V(0, -1, .05), dn), sm: .35 + .65 * k, trail: k, y: .02 });
+    hemi.intensity = .75; key.intensity = 34; key.position.set(LX - 1.2, 2.7, 3.4); key.target.position.set(LX + .2, 1.2, -1.8); rim.intensity = 5; rim.position.set(LX - .9, 2.4, -1.2); sub.root.position.x += LX; sub.root.updateMatrixWorld(true); E.g.position.x += LX; E.g.updateMatrixWorld(true);
+    p = V(LX + lerp(-.35, -.15, u), 1.5, lerp(4.4, 3.9, u)); look = V(LX + .2, 1.22, 0); fov = 50;
+  } else if (shot === 'tear') {
+    // ---------- 14 cm: the fingertips stop just short of him. Then they grab
+    const tT = W_('04', /tears/i), k = ease(clamp(st / 1.0)), g = ease(clamp((t - tT) / .16)), kx = clamp((t - tT) / .8), z0 = .1; const jx = g * .05 * Math.sin(t * 47), dark = clamp((t - tT - .42) / .08);
+    stand(sub, LX + .5 + jx, z0, -Math.PI / 2, [{ clip: 'Idle_No_Loop', t0: 0 }, { clip: 'Hit_Chest', t0: tT + .02, hold: true, speed: .45 }], 1, .5); if (!g) bodyFear(sub, .6, t, .4 * k);
+    const pull = q => .5 + .5 * Math.sin((t - tT) * 15 + q * 1.7); const ex = lerp(-1.55, -1.04, k) + g * .6; pose280(E, LX + ex, z0, Math.PI / 2, t, { curl: lerp(.0, .75, g), spread: lerp(1, 1.8, g), aL: V(-.17 - .16 * g * pull(0), 1.38 + .1 * g * pull(1), .72 - .1 * g - .1 * g * pull(2)), aR: V(.17 + .16 * g * pull(1.5), 1.36 + .1 * g * pull(2.6), .72 - .1 * g - .1 * g * pull(0)), trail: 1 - g, lean: .12 * g, burst: 0 });
+    hemi.intensity = lerp(.8, .3, dark); key.intensity = lerp(30, 7, dark); key.position.set(LX - .3, 2.8, 3); key.target.position.set(LX, 1.2, -1); rim.intensity = lerp(4, 2, dark); rim.position.set(LX - .2, 2.4, -1.2); if (g) { shake = .02 * (1 - dark * .6); burn = .3; }
+    p = V(LX - .3 + .17 * g, 1.45, lerp(3.9, 3.7, k)); look = V(LX - .3 + .17 * g, 1.22, z0); fov = 50;
+  } else if (shot === 'light') {
+    // ---------- a flashlight clicks on: it is shoved back up the corridor
+    const oT = W_('05', /light/i) - .1, b = ease(clamp((t - oT) / 1.3)), o = t > oT ? 1 : 0, z = lerp(-1.15, -4.2, b); stand(guard, -.42, .3, Math.PI - .15, [{ clip: 'Idle_No_Loop', t0: 0 }], .5);
+    pose280(E, .15, z, 0, t, { eyes: ease(clamp((t - oT - .15) / .2)), trail: -b, lean: -.16 * Math.sin(Math.PI * clamp(b)) , curl: .3 * o, aL: V(-.26, lerp(1.42, 1.62, o * b), lerp(.72, .5, b)), aR: V(.26, lerp(1.42, 1.66, o * b), lerp(.72, .5, b)) }); torchIn(guard, V(.12, 1.45, z), 1.3 * o * (t < oT + .1 ? .6 : 1), { a: .28, len: 1.6, op: .35 }); hemi.intensity = .7; rim.intensity = 5; rim.position.set(1.1, 2.5, z - 1); on(hl, [.1, .35, .6]);
+    p = V(lerp(.4, .34, u), 1.75, 2.75); look = V(-.02, 1.3, -1.0); fov = 50;
+  } else if (shot === 'fake') {
+    // ---------- close: the eyes open. A moth with the same trick lands beside it
+    const oT = W_('06', /open/i) - .12, fT = W_('06', /fake/i), o = ease(clamp((t - oT) / .16)), m = ease(clamp((t - fT + .55) / .6)); pose280(E, .02, -3, 0, t, { eyes: o * (1 - .0), spread: 1.6, curl: .5, aL: V(-.33, 1.3, .5), aR: V(.36, 1.24, .5), lean: -.04 }); shine(V(-.3, 1.4, 1.2), V(0, 1.6, -3.2), 1.5, { a: .42 }); on(hl, [0, .3, .6]); hemi.intensity = .7; rim.intensity = 4; rim.position.set(.9, 2.4, -3.8);
+    MOTH.visible = m > 0; const fp = lerp(26, 2.2, m); MOTH.position.set(lerp(.9, .03, m) + .02 * Math.sin(t * 9) * (1 - m), lerp(2.2, 1.49, m), lerp(-1.8, -2.1, m)); MOTH.rotation.set(-.05, -.08, lerp(.7, .0, m)); const fa = m < 1 ? .55 * Math.sin(t * fp) - .2 : -.16 + .12 * Math.sin(t * 4); wings[0].rotation.y = -fa; wings[1].rotation.y = fa; MOTH.scale.setScalar(.55);
+    p = V(lerp(0, .06, u), lerp(1.8, 1.66, m), lerp(-1.75, -1.18, m) + lerp(0, -.04, u)); look = V(lerp(.02, .08, m), lerp(1.86, 1.64, m), -3); fov = 48;
+  } else if (shot === 'leaving') {
+    // ---------- white eyes = it is backing away, all the way down the corridor
+    const z = lerp(-1.9, -9.5, ease(u)); pose280(E, .05 * Math.sin(t), z, 0, t, { eyes: 1, trail: -1, spread: 1.3, curl: .2, aL: V(-.28, 1.4, .6), aR: V(.28, 1.4, .6) }); shine(V(.2, 1.45, 1.0), V(0, 1.5, Math.min(z, -4)), 1.6, { a: .3 }); hemi.intensity = .7; on(hl, [0, .3, .6]); rim.intensity = 3; rim.position.set(.9, 2.3, z - .8); scene.fog.density = .035;
+    p = V(.03, 1.6, lerp(.5, -1.2, ease(u))); look = V(0, 1.5, -6); fov = 50; shake = .003;
+  } else if (shot === 'room') {
+    // ---------- all lights on: it blows apart into smoke. Cut: another room, behind a guard
+    const wT = W_('08', /whole/i), vT = W_('08', /vanishes/i), tT = W_('08', /then/i) - .05;
+    if (t < tT) { LOCK.visible = false; const a = t > wT - .25 ? 1 : 0, b = t > wT + .05 ? 1 : 0; on(cl, [a * 1.3, b * 1.3]); hemi.intensity = .45 + .5 * (a + b); const v = clamp((t - vT + .25) / .8); pose280(E, CX, -.7, 0, t, { eyes: clamp((t - wT + .2) / .15) * (1 - clamp(v * 2.2)), solid: 1 - ease(clamp(v * 1.5)), burst: ease(v), spread: 1.6, aL: V(-.3, 1.6, .5), aR: V(.3, 1.6, .5), curl: .3 }); if (!a) { rim.intensity = 5; rim.position.set(CX + .8, 2.4, -1.4); key.intensity = 8; key.position.set(CX - 1, 2.8, 2); key.target.position.set(CX, 1.2, -2); } p = V(CX + lerp(-.1, .1, u), 1.5, 2.25); look = V(CX, 1.2, -.7); fov = 54; }
+    else { CELL.visible = false; const v = clamp((t - tT) / .75), n = clamp((t - tT - .3) / 1.4); stand(guard, LX - .38, 1.0, .25, [{ clip: 'Idle_FoldArms_Loop', t0: 0 }], .1 + .6 * clamp((n - .75) * 4)); if (n > .7) { guard.bone('Head').rotation.y += .7 * ease((n - .7) / .3); guard.root.updateMatrixWorld(true); } pose280(E, LX + lerp(.55, .2, n), lerp(-1.1, -.15, n), -.32, t, { solid: ease(v), burst: 1 - ease(v), trail: 1 }); hemi.intensity = .75; key.intensity = 32; key.position.set(LX - 1.2, 2.7, 3.2); key.target.position.set(LX + .2, 1.2, -1.8); rim.intensity = 5; rim.position.set(LX + 1, 2.4, -1.3); p = V(LX + .12, 1.5, lerp(3.9, 3.5, n)); look = V(LX, 1.25, 0); fov = 50; }
+  } else if (shot === 'job') {
+    // ---------- his job: alone in the dark cell with one flashlight
+    const sw = .55 * Math.sin(st * 2.4); stand(me, CX - .05, lerp(1.75, 1.2, ease(clamp(st / 1.2))), Math.PI + 0, [{ clip: st < 1.1 ? 'Walk_Loop' : 'Idle_No_Loop', t0: 0 }], .9, .3); me.root.rotation.y = 0; me.root.position.z = lerp(-1.7, -.9, ease(clamp(st / 1.2))); me.root.updateMatrixWorld(true);
+    const h = hpos(me), to = V(CX + sw * 1.3, 1.05, 2.0); torchIn(me, to, 1, { a: .26, len: 1.5, op: .5, side: .16 }); lens.material.color.setScalar(1); hemi.intensity = .5; key.color.setHex(0xffe8c0); key.intensity = 7; key.position.set(CX + .5, .9, .9); key.target.position.copy(h); rim.intensity = 6; rim.position.set(CX - .9, 2.4, -1.8);
+    p = V(CX + .3, 1.55, 1.05); look = V(CX, 1.36, -.9); fov = 52;
+  } else if (shot === 'there') {
+    // ---------- his view: the beam sweeps the wall and finds the eyes
+    const wT = W_('10', /white/i), a = ease(clamp((st) / Math.max(.35, wT - s0 - .05))), bx = lerp(-1.7, .35, a); pose280(E, CX + .35, lerp(-.95, -1.85, ease(clamp((t - wT) / 2.2))), -.1, t, { eyes: a > .55 ? 1 : 0, spread: 1.4, curl: .3, aL: V(-.26, 1.4, .55), aR: V(.26, 1.36, .55), y: 0 }); const j = V(.03 * Math.sin(t * 5.1), .03 * Math.sin(t * 4.3), 0); shine(V(CX + .1, 1.35, 2.1), V(CX + bx, 1.45, -2.3).add(j), .85, { a: .22 }); hemi.intensity = .28;
+    p = V(CX, 1.62, lerp(1.3, .8, u)); look = V(CX + lerp(-.25, .28, a), 1.5, -2); fov = 50; shake = .003;
+  } else {
+    // ---------- the light stutters. The wall is empty. And something long and black slides in from behind
+    const wT = W_('11', /where/i) - .1;
+    if (t < wT) { const fl = [1, .1, .9, .05, .7, 1][Math.floor(st * 12) % 6], gone = st > .3; if (!gone) pose280(E, CX + .35, -1.85, -.1, t, { eyes: 0, spread: 1.4, curl: .3, aL: V(-.26, 1.4, .55), aR: V(.26, 1.36, .55) }); const s = gone ? lerp(.35, -1.2, ease(clamp((st - .3) / .6))) : .35; shine(V(CX + .1, 1.35, 2.1), V(CX + s, 1.45, -2.3), .85 * (st < .4 ? fl : 1), { a: .22 }); hemi.intensity = .28; p = V(CX, 1.62, .8); look = V(CX + lerp(.28, -.6, ease(clamp((st - .3) / .6))), 1.5, -2); fov = 50; shake = .006; }
+    else { const v = t - wT, D = tEnd - wT, k = ease(clamp(v / (D + .1))), die = t > tEnd + .12 ? .0 : (v % .34 < .05 ? .4 : 1); stand(me, CX, 0, 0, [{ clip: 'Idle_No_Loop', t0: 0 }], 1, .8); me.bone('Head').rotation.y += .35 * Math.sin(v * 3.2) * (1 - k); me.root.updateMatrixWorld(true); const h = hpos(me);
+      pose280(E, CX + .03, lerp(-1.25, -.62, k), 0, t, { size: 1.12, y: .1 * k, aL: V(-.26, lerp(1.4, 1.6, k), .7), aR: V(.26, lerp(1.4, 1.58, k), .7), curl: lerp(0, .55, ease(clamp((k - .55) / .45))), spread: 1.3, trail: 1 });
+      hemi.intensity = lerp(.15, .8, die); key.color.setHex(0xffe8c0); key.intensity = 6 * die; key.position.set(CX + .4, 1.0, 1.4); key.target.position.copy(h); rim.intensity = 7 * die; rim.position.set(CX - 1, 2.6, -1.6); on(cl, .22 * die); p = V(CX + lerp(.1, .02, k), h.y + .02, lerp(1.6, 1.25, k)); look = V(CX, h.y + lerp(-.04, .04, k), 0); fov = 46; burn = .15 * k; shake = .003; }
+  }
+  // ---------------- camera
+  key.target.updateMatrixWorld(); p.add(V(Math.sin(t * 53) * shake, Math.sin(t * 47 + 1) * shake, 0)); cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(p); cam.lookAt(look); cam.updateMatrixWorld(true);
+  retro.u.burn.value = burn; hx.clearRect(0, 0, 1080, 1920); retro.render(scene, cam, t);
+  // ---------------- HUD
+  let hud = '', over = ''; const RED = '#ff6070', YEL = '#ffd060', GRN = '#80ff9a';
+  if (shot === 'hall') hud = title('SCP-280', 'KETER') + T('NARRATED BY', 80, 330, 24, .55, 300, 8) + T('D-4172', 80, 372, 32, .9, 300, 10, 'start', '#f0a060') + (t > W_('02', /shadow/i) ? T('NO LEGS · NO FACE', 80, 450, 42, 1, 300, 5, 'start', YEL) : '');
+  else if (shot === 'hunt') { const aT = W_('03', /always/i); hud = T(t > aT - .4 ? 'COATS: 2' : 'COATS: 3', 80, 330, 54, 1, 400, 8, 'start', YEL) + (t > aT ? T('SENSES HUMAN LIFE', 80, 410, 46, blink(t, 5), 300, 6, 'start', RED) : ''); }
+  else if (shot === 'tear') { const k = ease(clamp(st / 1.0)), cm = Math.round(lerp(65, 14, k)); hud = T(cm + ' CM', 80, 360, 92, 1, 500, 8, 'start', cm <= 14 ? RED : '#fff'); }
+  else if (shot === 'light') hud = t > W_('05', /light/i) ? T('LIGHT: IT RETREATS', 80, 340, 48, 1, 300, 6, 'start', GRN) : '';
+  else if (shot === 'fake') { const fT = W_('06', /fake/i); hud = t > fT ? T('EYES: DO NOT WORK', 80, 330, 48, 1, 300, 6, 'start', YEL) + T('SAME TRICK AS A MOTH', 80, 400, 40, .9, 300, 5, 'start', '#fff') : ''; }
+  else if (shot === 'leaving') hud = T('WHITE EYES', 80, 330, 54, 1, 400, 8, 'start', '#fff') + (t > W_('07', /leaving/i) - .1 ? T('= BACKING OFF', 80, 410, 54, 1, 400, 8, 'start', GRN) : '');
+  else if (shot === 'room') { const wT = W_('08', /whole/i), tT = W_('08', /then/i) - .05; hud = t < tT ? (t > wT ? T('ALL LIGHTS ON', 80, 330, 54, 1, 400, 8, 'start', YEL) : '') : T('ROOM 2', 80, 330, 54, 1, 400, 8, 'start', '#fff') + T('CONTAINMENT LOST', 80, 410, 48, blink(t, 5), 300, 6, 'start', RED); }
+  else if (shot === 'job') { hud = T('FLASHLIGHTS: 1', 80, 330, 54, 1, 400, 8, 'start', YEL); }
+  else if (shot === 'there') hud = t > W_('10', /white/i) ? T('IT IS LEAVING', 80, 330, 54, 1, 400, 8, 'start', GRN) : '';
+  else if (shot === 'gone') { const wT = W_('11', /where/i) - .1; if (t > wT && t < tEnd + .3) hud = T('EYES: NONE', 80, 330, 60, blink(t, 6), 400, 8, 'start', RED); }
+  if (shot === 'room') { const wT = W_('08', /whole/i); for (const q of [wT - .25, wT + .05]) if (t >= q && t < q + .1) over += `<rect width="${W}" height="${H}" fill="#eaf2ff" opacity="${.3 * (1 - (t - q) / .1)}"/>`; }
+  if (t >= tEnd + .45) { over += `<rect width="${W}" height="${H}" fill="#000"/>`; hud = ''; }
+  document.getElementById('c').innerHTML = DEFS(t) + `<rect width="${W}" height="${H}" fill="url(#vig)" opacity=".45"/>` + over + hud + caption(t) + endCard(t, TL.cardAt);
+};
+</script></body></html>

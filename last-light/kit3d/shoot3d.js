@@ -1,5 +1,6 @@
 // node shoot3d.js <scene dir> <out.mp4 | stills:t1,t2,...> [fps]
 // Serves the kit folder over http (ES modules + glTF need it), loads <dir>/index.html, waits for window.ready,
+// RANGE=a-b (frames) renders only that part, without sound, so several can run at once (join with ffmpeg concat).
 // then renders draw(t) frame by frame into ffmpeg (24 fps), muxing <dir>/audio.wav if present.
 const { chromium } = require('playwright'); const { spawn } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -19,12 +20,12 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
   if (out.startsWith('stills:')) {
     for (const t of out.slice(7).split(',')) { await p.evaluate(tt => draw(tt), +t); await p.screenshot({ path: path.join(dir, `st_${t}.png`) }); }
   } else {
-    const end = await p.evaluate(() => window.END || TL.end), n = Math.round(end * fps), wav = path.join(dir, 'audio.wav');
+    const end = await p.evaluate(() => window.END || TL.end), all = Math.round(end * fps), [f0, n] = process.env.RANGE ? process.env.RANGE.split('-').map((v, i) => i ? Math.min(+v, all) : +v) : [0, all], wav = path.join(dir, 'audio.wav');
     const args = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];
-    if (fs.existsSync(wav)) args.push('-i', wav, '-c:a', 'aac', '-b:a', '192k', '-shortest');
+    if (!process.env.RANGE && fs.existsSync(wav)) args.push('-i', wav, '-c:a', 'aac', '-b:a', '192k', '-shortest');
     args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.resolve(out));
     const ff = spawn('ffmpeg', args);
-    for (let f = 0; f < n; f++) { await p.evaluate(tt => draw(tt), f / fps); const buf = await p.screenshot({ type: 'jpeg', quality: 92 });
+    for (let f = f0; f < n; f++) { await p.evaluate(tt => draw(tt), f / fps); const buf = await p.screenshot({ type: 'jpeg', quality: 92 });
       if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); }
     ff.stdin.end(); await new Promise(r => ff.on('close', r)); console.log('saved', out, (n / fps).toFixed(1) + 's');
   }
