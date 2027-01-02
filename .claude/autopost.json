@@ -162,8 +162,8 @@
         "SCP Foundation",
         "Hollow Purple"
       ],
-      "why": "Windsor refused the upload on 2026-12-30: weekly limit of 1 upload, resets Monday 2027-01-04 00:00 Pacific (09:00 Berlin). Not booked. First check the channel: the user may have uploaded it by hand. Tried again 2026-12-31 (for 2027-01-01): same weekly-limit refusal. The channel was checked first and the video was not on it (public or private). Tried again 2027-01-01 (for 2027-01-02): same refusal, and still not on the channel.",
-      "last_try": "2027-01-01"
+      "why": "Windsor refused the upload on 2026-12-30: weekly limit of 1 upload, resets Monday 2027-01-04 00:00 Pacific (09:00 Berlin). Not booked. First check the channel: the user may have uploaded it by hand. Tried again 2026-12-31 (for 2027-01-01): same weekly-limit refusal. The channel was checked first and the video was not on it (public or private). Tried again 2027-01-01 (for 2027-01-02): same refusal, and still not on the channel. Tried again 2027-01-02 (for 2027-01-03): same refusal, and still not on the channel.",
+      "last_try": "2027-01-02"
     }
   ]
 }
